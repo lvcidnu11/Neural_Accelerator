@@ -2,7 +2,7 @@
 
 ## Supported setup
 
-Clone the `tpu` branch and run commands from the repository root unless stated
+Clone the `main` branch and run commands from the repository root unless stated
 otherwise. The supported
 host is macOS arm64 with Python 3.13, Apple Clang, Git, curl, PATH
 `riscv64-elf-gcc`/binutils and Spike with matching development headers. Exact
@@ -79,7 +79,9 @@ outside the submission if retaining multiple local trials is necessary.
 
 On the validated toolchain, full FC1 counts are 239,507,000 / 32,997,457 /
 26,491,730 for scalar / qmac-only / qmac+requant. Shared-kernel B=4 fused
-FC1→GELU uses 17,228,262; full inference uses 862,447,442 instructions.
+FC1→GELU uses 17,228,262. The `full` stage measures the non-inline full-inference
+variant at 862,447,442 instructions; the checkpoint X2 stage (Linear inline) is
+830,264,926 and the packed-weight XP variant is 491,691,242.
 All final integer outputs must match; the exact counters can change with
 compiler/simulator versions. Investigate such differences before changing a
 reference number. Never disable correctness or ROI consistency assertions to
@@ -124,7 +126,10 @@ established CPU timing or SAED physical area.
 
 After setup, `python3 scripts/project.py checkpoint` runs the instruction
 verification and full-model setup, builds the optional TPU plugin, measures B0,
-B1, X1, X2 and TPU, and collects fresh outputs. The B0 stock-Spike run is long;
+B1, X1, X2 and TPU, plus the CPU packed-weight variant XP
+(`experiments/packed-inference-2026-11-26/run.py`), and collects fresh outputs.
+The XP step exports the packed model, checks it against the reference outputs
+and re-measures X2 on the live kernel. The B0 stock-Spike run is long;
 allow many minutes. It writes a summary under
 `experiments/b0-full-inference-2026-11-03/build/REPORT.md`.
 

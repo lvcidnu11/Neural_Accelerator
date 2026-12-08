@@ -33,7 +33,8 @@ python3 scripts/project.py checkpoint
 ```
 
 `checkpoint` runs the ISA tests and complete model, builds both Spike plugins,
-then measures B0, B1, X1, X2 and TPU with the same model and input. B0 alone
+then measures B0, B1, X1, X2 and TPU with the same model and input, plus the
+CPU packed-weight variant XP (see below). B0 alone
 executes the full scalar workload twice and can take many minutes. The run uses
 fresh build results, validates model/input hashes and integer reference checks,
 and writes `experiments/b0-full-inference-2026-11-03/build/REPORT.md`. The
@@ -62,6 +63,20 @@ see the [Spike results overview](spike-results.md).
 | X1: B1 + qmac8 | 890,189,414 |
 | X2: X1 + requant8 | 830,264,926 |
 | TPU functional tile path | 214,329,448 |
+
+CPU packed-weight variant, reported beside the five-stage chain:
+
+| Configuration | CPU retired instructions |
+|---|---:|
+| XP: X2 + packed weight layout, 2-row blocking | 491,691,242 |
+
+XP stores dense weights as `[N/4][K/8][4][8]` and requant8 parameters as one
+`uint64` per channel. It is exported with `export_model.py --packed`, so it has
+a different model SHA-256. Its input, expected logits, top-1 and all 14 stage
+hashes are identical to the reference model, and the step checks this. It is
+40.78% fewer instructions than X2 and 18.54x fewer than B0. The TPU row does not
+include the packed layout, so XP is not part of the incremental chain. Details:
+[packed prototype note](../experiments/tflm-linear/PACKED_PROTOTYPE.md).
 
 Each interval includes 14 stage-hash checks. The five variants use the same
 model, quantization and synthetic input and match all 1,000 integer logits. B0

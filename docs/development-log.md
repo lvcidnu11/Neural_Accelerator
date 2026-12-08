@@ -1,0 +1,93 @@
+# Project development log
+
+## 2026-12-08 status
+
+Adopt the **16 KiB I-cache, four-row packed kernel (`XP4-tuned`), and two-cycle
+rounding-bit `requant8`** as the compact reference configuration. On this core,
+the `16 × 192 × 64` FC tile takes **91,946 RTL cycles** at zero added AHB wait
+and **140,480 cycles** at three waits (only +256 net stall cycles across 1,024
+`requant8` instructions because 768 product cycles overlap with adjacent AHB
+byte-store stalls). In SAED32 RVT/SRAM TT synthesis under the 2.0 ns target,
+splitting `requant8` moves the critical path completely out of `requant8` and
+back to the integer divider (`13.6628 ns` estimated minimum period, `73.19 MHz`,
+`0.648531 mm²` total cell area). That lowers estimated large-tile execution time
+from `1.321 ms` to **`1.256 ms` (−4.92%)** at zero wait and from `2.021 ms` to
+**`1.919 ms` (−5.01%)** at three waits with no small-tile regression.
+
+For latency-oriented configurations, adding an **8 KiB, two-way D-cache**
+(`156` SRAM macros, `1.281938 mm²`, `14.7651 ns`) matches the 16 KiB four-way
+D-cache cycle for cycle on the small tile while using **32.6% less cell area**
+and a **4.4% shorter clock period**, and reduces large-tile `XP4-tuned` runtime
+to **`1.039 ms` (`1.21×`)** at zero wait and **`1.394 ms` (`1.38×`)** at three
+waits (`16 KiB` four-way D-cache reaches `0.996 ms` and `1.146 ms` at
+`1.902129 mm²`). Because SAED32 byte-write D-cache banks require 64 narrow
+`SRAM1RW64x8` macros per way, **I-cache-only remains the highest
+throughput-per-mm² point** across all tested workloads.
+[Two-cycle requant results](../results/requant-2cycle-2026-12-08/summary.json) · [8 KiB D-cache results](../results/dcache-8k-2026-12-08/summary.json)
+
+## Milestones
+
+| Date | Work completed | Evidence |
+|---|---|---|
+| Oct 26 | Integrated integer DeiT-Tiny inference and validated it against the integer reference. | [ISA checkpoint](checkpoint.md) |
+| Nov 3 | Recorded full-inference B0, B1, X1 and X2 instruction counts and a separate functional Spike tile-engine experiment. | [Spike results](spike-results.md) |
+| Nov 5 | Integrated `qmac8` and `requant8` into the local CV-Wally checkout at revision `084f2c233`. | [RTL revision and reproduction](../hardware/eda/README.md#reproduce) |
+| Nov 26 | Measured the packed-weight CPU prototype in Spike. It matched all 14 stage hashes and 1,000 logits and reduced full-inference retired instructions by 40.78% relative to X2 for the tested synthetic input. | [Packed prototype](../experiments/tflm-linear/PACKED_PROTOTYPE.md) · [Saved result](../results/packed-inference-2026-11-26/xp.json) |
+| Dec 7 | Ran the matched FC tile in VCS and Verilator. All six checks agreed, including illegal-instruction controls. Design Compiler elaborated and linked both core variants. | [EDA runbook and measurements](../hardware/eda/README.md) |
+| Dec 8 | Mapped both cores with the same SAED32 RVT TT library and 2.0 ns target. Neither met the target. The critical path moved from the integer divider to a path through `requant8`. | [Synthesis results](../hardware/eda/README.md#saed32-synthesis-on-2026-12-08) |
+| Dec 8 | Measured the L1 cache configurations at two AHB wait settings. I-cache alone reversed the X1/X2 cycle ranking on the small tile. On the larger tile, X2 was faster in both tested cache configurations. | [Cache experiment](../hardware/eda/cache-experiment.md) |
+| Dec 8 | Mapped the cache-enabled cores with SAED32 SRAM macros. The I-cache-only configuration used about 34% of the dual-cache cell area. On the larger FC tile, the tuned packed-weight layout reduced cycles by 2.48× on the same dual-cache core. | [Cache synthesis](../hardware/eda/cache-experiment.md#saed32-clock-and-area) · [Packed layout](../hardware/eda/cache-experiment.md#weight-layout-and-load-reuse) |
+| Dec 8 | Tested three- and four-row packed kernels. On the large I-cache-only tile, four rows reduced cycles by 10.6% versus two rows at zero added wait. The same-ISA rounding-bit datapath shortened the synthesized I-cache-only critical period to 14.41 ns with 0.650 mm² area. | [Measured follow-up](../hardware/eda/cache-experiment.md#software-and-datapath-follow-up) |
+| Dec 8 | Moved small and large RTL tile fixtures, startup, linker script, and scalar reference into deterministic source-controlled generation (`build_workloads.py`), reproducing all historical `B1/X1/X2` and packed image SHA-256 digests and VCS cross-check counters (`91,690` and `140,224` cycles). | [Workload builder](../hardware/eda/build_workloads.py) · [Verification summary](../results/requant-2cycle-2026-12-08/summary.json) |
+| Dec 8 | Implemented and verified two-cycle `requant8` (`--requant-2cycle`) across 189,248 differential vectors, backpressure/abort tests, and directed forwarding/trap/squash tests in Verilator and VCS. Adopted as reference after SAED32 synthesis shortened the critical period to `13.6628 ns` (`mdu.div` endpoint) at `0.648531 mm²`. | [Two-cycle RTL](../hardware/eda/requant8_2cycle.sv) · [Directed pipeline test](../hardware/eda/test_requant_pipeline.py) · [SAED32 summary](../results/requant-2cycle-2026-12-08/summary.json) |
+| Dec 8 | Parameterized D-cache associativity (`DCacheWays`) and evaluated an 8 KiB two-way D-cache (`156` macros, `1.281938 mm²`, `14.7651 ns`) against no D-cache (`0.648531 mm²`, `13.6628 ns`) and 16 KiB four-way D-cache (`288` macros, `1.902129 mm²`, `15.4506 ns`) on the two-cycle `requant8` core. | [Cache follow-up](../hardware/eda/cache-experiment.md#two-cycle-requant8-and-8-kib-d-cache-follow-up) · [D-cache summary](../results/dcache-8k-2026-12-08/summary.json) |
+| Dec 8 | Added a six-stream × eight-word LSU stream prefetch buffer (Jouppi 1990 / Palacharla & Kessler 1994 stream buffers, with a feedback-directed degree ramp after Srinath et al. 2007) in front of the unchanged AHB passthrough. A random coherence test with the pinned `ahbinterface`/`busfsm` passes 24 runs. All small and large workloads pass. Large `XP4-tuned` drops from 91,946 to 66,451 cycles at +0 wait (1.38×) and from 140,480 to 89,358 at +3 wait (1.57×). Data-stall cycles drop from 32,068 to 6,561. In SAED32 the area goes from 0.648531 to 0.727679 mm² (+12.2%), and the period stays at 13.7456 ns, still set by the `mdu.div` path. Throughput/mm² rises 1.23× (+0 wait) and 1.39× (+3 wait). | [Stream prefetch](../hardware/eda/stream-prefetch.md) · [Summary](../results/stream-prefetch-2026-12-08/summary.json) |
+| Dec 8 | Added a 2-way write-around load-only data cache (sectored 64-byte lines, word-wide SRAM, stores invalidate) in front of the stream buffer, because the +3-wait bus was saturated by activation re-reads. 160 regression runs and an 18-run random coherence test pass. Large `XP4-tuned` at +3 wait drops from 89,358 to 75,300 cycles with 4 KiB (76,762 with 2 KiB). Bus transfers drop from 17,354 to 11,186. `XP1`–`XP4` large at +3 are now 1.87–2.08× faster than the reference. SAED32: 0.8278 mm² with 2 KiB and 0.8864 mm² with 4 KiB; the period is unchanged (`mdu.div`). The 2 KiB cache gives the best throughput/mm² at +3 wait (1.43–1.60× the reference on `XP1`–`XP4`). At +0 wait the stream buffer alone stays the most area-efficient. | [Load cache](../hardware/eda/load-cache.md) · [Summary](../results/load-cache-2026-12-08/summary.json) |
+| Dec 8 | Added a 4-entry posted, coalescing write buffer with load forwarding (Skadron & Clark 1997). Cacheable stores now leave M at once and drain in idle bus cycles. A random test found and fixed a wait-state data-phase bug, and all 18 runs and 128 regression runs pass. The mutants show that the load-cache fill kill and the prefetch poison are now required. Large `XP4-tuned` with stream buffer + 2 KiB load cache + write buffer: 68,938 cycles at +3 (2.04× the reference) and 62,863 at +0. SAED32: the buffer is 0.013 mm², and the core is 0.8433 mm² at 13.69 ns after moving the prefetch-select logic off the issue path. Throughput/mm² at +3 is 1.56–1.67× the reference on `XP1`–`XP4`. | [Write buffer](../hardware/eda/write-buffer.md) · [Summary](../results/write-buffer-2026-12-08/summary.json) |
+| Dec 8 | Added the P2 packed `sw` output epilogue (`PROJECT_PACKED_SW_EPILOGUE`): four channel outputs per row leave in one 32-bit store. Large `XP4` output write beats fall from 1,627 to 660. Two code-generation problems came up. First, the inlined word path spilled activation-row offsets in the MAC loop, and the stack reloads thrashed the stream buffer (fixed by a separate function and a channel-outer epilogue). Second, 32-bit instructions straddling 64-byte I-cache lines change results by ±5%, so `-nc` (no-C) controls isolate the epilogue. With layout controlled, `XP4` is 1.02–1.12× faster on every core. The full configuration at +3 reaches 66,176 cycles (2.12× / 1.63 throughput/mm² against the reference). 260 regression runs pass, and the historical images are byte-identical. | [sw epilogue](../hardware/eda/sw-epilogue.md) · [Summary](../results/sw-epilogue-2026-12-08/summary.json) |
+| Dec 8 | Enabled CV-Wally's Zbkb unit (`prepare.py --zbkb`, no RTL edits) and packed P2's output words with `packw(packh(q0,q1),packh(q2,q3))`: 3 instructions instead of 9, so `XP4` now retires fewer instructions than the byte-store kernel (48,854 vs 49,964). Enabling Zbkb leaves all 260 existing image/core cycle counts unchanged, and every Zbkb run passes. Large `XP4-zbkb-nc` on the full configuration: 60,111 cycles (+0) and 65,577 (+3). SAED32: 0.844444 mm² (+0.14%) at 13.65 ns (divider-limited), so 2.14× / 1.65 throughput/mm² against the reference at +3. On bus-bound cores at +3 without the load cache, the shorter epilogue gives the prefetcher less time and is ~1% slower than P2. | [Zbkb pack](../hardware/eda/zbkb-pack.md) · [Summary](../results/zbkb-pack-2026-12-08/summary.json) |
+| Dec 8 | Added per-cycle stall attribution to the testbench and accounted for every cycle of the best design. The largest stall was the pipeline, not memory: 6,212 load-use bubbles (every weight `ld` followed by its `qmac8`; the R=4 loop needs 27 of 28 registers, the `qmac8` asm is a scheduling barrier, and no GCC flag helped) and 2-cycle flushes on every taken branch (this CV-Wally has no branch predictor). Added interleaved activations and a generated R=4 assembly microkernel (`gen_microkernel.py`): double-buffered weights, activation lookahead, 4× unrolled, Zbkb pack epilogue, `.option norvc` so no hot instruction straddles an I-cache line (P9). Large `XP4-mk` on the full configuration: 48,299 / 53,940 cycles (+0/+3), 1.24× / 1.22× over `XP4-zbkb-nc`; 2.61× / 2.00 throughput/mm² against the reference at +3. 60 regression runs, 10 edge shapes and 2 mutants check it; historical images are byte-identical. At +0 the core now retires on 92.7% of cycles; at +3, weight re-streaming over the bus is the limit. | [Microkernel](../hardware/eda/microkernel.md) · [Summary](../results/microkernel-2026-12-08/summary.json) |
+
+## Measured Bottleneck Diagnosis After Two-Cycle `requant8` and 8 KiB D-Cache
+
+With `requant8` pipelined and four-row weight packing deployed, the measured
+synthesis and simulation reports expose four concrete bottlenecks:
+
+1. **Clock period is now bounded by the 4-bit-per-cycle integer divider (`mdu.div`), not custom NN logic**:
+   In all three synthesized two-cycle `requant8` cores (`icache`: `13.6628 ns`,
+   `both8k`: `14.7651 ns`, `both`: `15.4506 ns`), the critical path starts and
+   ends inside `core/mdu.mdu/div.div` across four cascaded radix-2 restoring
+   `divstep` stages (`IDIV_BITSPERCYCLE = 4`, ~`3.3 ns` per stage), even though
+   quantized inference executes **zero integer divide instructions** in the ROI.
+2. **External data-bus stalls still dominate I-cache-only execution**:
+   On large `XP4-tuned` without a D-cache, `LSUStallM` accounts for **32,068 of
+   91,946 cycles (34.9%)** at zero added wait and **80,170 of 140,480 cycles
+   (57.1%)** at three waits (`16,034` data beats, including `1,627` single-byte
+   write beats).
+3. **Byte-write SRAM macro granularity penalizes D-cache area efficiency by 5.08×**:
+   Each 4 KiB I-cache way uses four `SRAM1RW64x128` macros plus two tag macros
+   (`0.120 mm²/way`), whereas each 4 KiB D-cache way uses **64 `SRAM1RW64x8`
+   macros** plus two tag macros (`0.611 mm²/way`) solely to support arbitrary
+   single-byte writes without read-modify-write. Consequently, even the 8 KiB
+   D-cache doubles core area (`0.649 → 1.282 mm²`), keeping throughput per `mm²`
+   at `0.56–0.72×` of I-cache-only.
+4. **Non-compute loop/load/epilogue instructions remain 48.8% of retired instructions**:
+   Large `XP4-tuned` executes `24,576` `qmac8` and `1,024` `requant8`
+   instructions (`25,600` custom compute ops) out of `49,960` retired
+   instructions; the remaining `24,360` instructions are `ld` loads, pointer
+   bumps, loop branches, and byte stores.
+
+## Next Optimization Suggestions (Ranked by Effort vs. Speedup/Area Gain)
+
+| Priority | Optimization direction | Bottleneck addressed | Concrete change | Expected impact |
+|---|---|---|---|---|
+| **P1 (Low effort, high PPA win)** | **Configure 2-bit or 1-bit per-cycle integer divider (`IDIV_BITSPERCYCLE = 2` or `1`)** | `13.66–15.45 ns` synthesis critical path in `mdu.div` | Change `IDIV_BITSPERCYCLE` from `4` to `2` (or `1`) in staged `config.vh`. Preserves full RV64IMC `M`-extension compliance with zero ROI cycle change (0 divides in inference). | Cuts divider combinational depth by 2–4×, exposing the next core path (~`9–10 ns`) for an immediate **+30–45% clock frequency and throughput/mm² gain** while slightly shrinking standard-cell area. |
+| **P2 (Software-only, zero HW cost + unlocks compact SRAM)** | **Pack 4-channel epilogue outputs into 32-bit `sw` (or 64-bit `sd`) stores + `N_tile = 32` blocking** | `1,024` byte-store AHB transactions + 12 KiB weight thrashing in 8 KiB D-cache | In `linear_packed<4>`, pack the four contiguous channel bytes `(c = 0..3)` per row into one `uint32_t` and emit one `sw` per row (`4` `sw` vs `16` `sb` per 4×4 block). Tile outer `N` by `32` (`6 KiB` weights) when targeting 8 KiB D-cache. | Eliminates `768` AHB write beats on large tile (**saves ~1,536 cycles at `w=0` and ~3,840 cycles at `w=3`** on I-cache-only), and fits the weight working set inside the 8 KiB D-cache (cutting the `949` capacity misses toward cold misses). |
+| **P3 (High-leverage memory microarchitecture, Rubric §7 ★★★)** | **Double-buffered 64-byte Weight Stream Buffer (or word-wide `SRAM1RW64x128` read-only weight scratchpad)** | `34.9%–57.1%` `LSUStallM` on I-cache-only without paying `0.63–1.25 mm²` byte-SRAM D-cache cost | Add a tiny 2-line (`128 B`, flip-flop) sequential AHB burst stream buffer for packed weight reads (or a `4–8 KiB` `SRAM1RW64x128` weight scratchpad at `0.12–0.24 mm²`). While E executes `16` `qmac8`s per K-step, prefetch the next 64-byte weight line over AHB bursts. | Captures most of the D-cache cycle reduction (`91.9k → ~66k` at `w=0`, `140.5k → ~78k` at `w=3`) at **< 5% area overhead** (stream buffer) or **< 20% area** (`64x128` scratchpad), **exceeding I-cache-only throughput/mm² by ~1.3–1.7×**! |
+| **P4 (SRAM macro co-design)** | **Word-write (`SRAM1RW64x32`) D-cache banking or sub-word RMW on byte stores** | `256` vs `16` data SRAM macros in D-cache | Replace 16× `SRAM1RW64x8` per 128-bit slice with 4× `SRAM1RW64x32` macros (`16` data macros/way instead of `64`) for word-aligned stores (or 1-cycle RMW penalty only on sub-word `sb`/`sh`). | Cuts D-cache SRAM macro count by **~70%** (`132 → 36` macros for 8 KiB D-cache), dropping 8 KiB dual-cache total area from `1.282 mm²` to **~`0.85 mm²`** so the D-cache earns positive throughput/mm² at `wait=3`! |
+| **P5 (ISA / front-end loop reduction, Rubric §7 ★★/★★★)** | **Byte-packing `requant8p` or Post-Increment `ld` / Hardware K-loop** | `48.8%` non-compute instruction overhead (`ld`, pointer bump, loop branch, byte pack) | Either shift-insert `requant8` output byte directly into `rd` (`rd = (rd >> 8) \| (q << 24)` for zero-cost 4-byte `sw` packing), or add post-increment 64-bit load / zero-overhead K-loop. | Cuts epilogue and inner-loop address/control instructions by **15–25%**, improving both I-cache-only and cached CPI. |
+
+The [implementation TODO](implementation-todo.md) tracks completed validation
+gates, optional next experiments, and final submission packaging.
+Use [AI_USAGE.md](../AI_USAGE.md) for assistance disclosures and Git history
+for individual changes.

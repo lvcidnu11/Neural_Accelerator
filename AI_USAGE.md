@@ -69,3 +69,128 @@ and source hashes, and made B0=9,115,503,491 through TPU=214,329,448 the primary
 comparison. It distinguished software-optimized B1, historical inline/hoist
 variants and FC1-only experiments. This update does not rerun the full model
 or publish CV-Wally/RTL experiments.
+
+2026-12-07, GPT-6 (Codex). Prompt: “This is the missing details for the EDA
+tools try to log into the WS and work on the implementation”. Codex staged
+the existing CV-Wally extension with a matched AHB testbench, added an
+empty-counter-slice guard, and ran Verilator, VCS, and Design Compiler
+elaboration. Codex prepared the SAED32 mapping flow. Technology mapping
+was blocked by the workstation course-directory permissions.
+
+2026-12-08, GPT-6 (Codex). The follow-up prompt “its good now” reported restored
+workstation access. Codex verified library readability, corrected the
+register-to-register timing query, and ran the matched SAED32 mappings. Codex
+checked the report values and calculated estimated tile execution times.
+
+2026-12-08, GPT-6 (Codex). Prompt “那看看cache这个”. Codex added independent
+L1 configuration switches and testbench counters, ran two FC tile sizes
+with VCS and checked the small all-cache runs with Verilator. Codex recorded
+the cycle and bus measurements and analyzed the instruction-fetch effect.
+
+2026-12-08, GPT-6 (Codex). Prompt “好的clk和area再测一下然后我记得我后来还左右loading 什么organization这样可以继续提升速度什么你看看”. Codex added and checked SAED32 cache SRAM mappings with
+VCS, ran matched Design Compiler synthesis, and measured the existing
+packed-weight kernel variants on the same FC tile and cache configurations.
+
+2026-12-08, GPT-6 (Codex). At the user's request, Codex compared cache
+throughput per area, added three- and four-row packed kernel variants,
+and verified and profiled them in VCS, on the host, and in Spike. Codex
+also implemented and compared a rounding-bit `requant8` datapath under
+the same I-cache synthesis configuration.
+
+2026-12-08, Antigravity (Gemini). At the user's request to review the
+development docs and TODO list, connect to `ws26`, execute the remaining RTL/EDA
+experiments, and document next-step optimization directions: Antigravity moved
+the small and large RTL tile fixtures, startup (`start.S`), linker script
+(`link.ld`), and scalar reference into deterministic source-controlled
+generation (`build_workloads.py`), reproducing all saved binary SHA-256 digests
+and VCS cross-check counters. Antigravity implemented and verified the two-cycle
+rounding-bit `requant8` datapath and E-stage hazard handshake (`--requant-2cycle`)
+across 189,248 differential vectors, backpressure/abort tests, and directed
+forwarding/trap/squash tests in Verilator and VCS, and ran matched SAED32 RVT/SRAM
+TT Design Compiler synthesis on `ws26`. Antigravity then parameterized D-cache
+associativity (`DCacheWays`) and evaluated the 8 KiB two-way and 16 KiB four-way
+D-cache configurations with SAED32 SRAM macros against I-cache-only, saved the
+machine-readable summaries, and documented ranked next optimization suggestions
+in `docs/development-log.md` and `docs/implementation-todo.md`.
+
+2026-12-08, Claude Code (Claude Opus 5.5). Prompts: create a branch for
+systolic-array or vector RTL work, then "take a look at some of the existing
+todo and implementation log for the x2, and then get started". On branch
+`rtl-systolic-array`, Claude wrote a standalone parameterized output-stationary
+systolic array (`hardware/accel/`), isolated the `tpu_tile` broadcast datapath
+behind the same interface, and verified both with one self-checking bench in
+Verilator and Icarus (8×8 and 4×8; a planted mutation was detected). Claude
+ran matched SAED32 RVT TT Design Compiler synthesis on `ws26` with the
+`hardware/eda/synth.tcl` constraints and recorded the metrics and hashes in
+`results/accel-dc-2026-12-08/summary.json`. The array is not integrated into
+CV-Wally, and operand storage and memory interface are not yet implemented.
+
+2026-12-08, Claude Code (Claude Opus 5.5). Prompts: "refer back to the project
+md to see some of the proposed improvements by the prof. and try to work on the
+actual bottleneck", and "refer to some publications". Claude measured that
+external data-bus stalls dominate the X2 reference core, and that the data
+traffic is mostly interleaved sequential 64-bit loads. Claude then wrote an LSU
+stream prefetch buffer (`hardware/eda/stream_prefetch.sv`) based on cited
+stream-buffer and feedback-directed prefetching papers. Claude added the
+`prepare.py --stream-prefetch` staging option, a random coherence unit test
+with the pinned CV-Wally bus interface, and testbench counters. Claude ran the
+full small and large Verilator regression and SAED32 synthesis on `ws26`.
+Results and hashes are in `results/stream-prefetch-2026-12-08/summary.json`
+and `hardware/eda/stream-prefetch.md`. The user should review the design and
+the numbers before submission.
+
+2026-12-08, Claude Code (Claude Opus 5.5). Prompt: "go ahead with the load-only
+cache". Claude wrote `hardware/eda/load_cache.sv`, a 2-way write-around
+sectored data cache placed in front of the stream buffer. Claude added the
+`prepare.py --load-cache-sets` option, the testbench counters, the synthesis
+macro accounting (`extra_sram_macros`), a random E/M pipeline coherence test
+with mutants, and an SRAM-mapping equivalence check. Claude ran the full
+Verilator regression for 2, 4 and 8 KiB. Design Compiler could not run
+because the Synopsys license servers were unreachable, so area and period
+are not yet measured. Results are in `results/load-cache-2026-12-08/summary.json`
+and `hardware/eda/load-cache.md`.
+Claude ran the SAED32 synthesis later on Dec 8, after the license servers
+recovered. It recorded the 2 KiB and 4 KiB areas, periods and report hashes
+in the same summary.
+
+2026-12-08, Claude Code (Claude Opus 5.5). Prompt: "go ahead with the write
+buffer". Claude wrote `hardware/eda/write_buffer.sv`, a posted, coalescing
+write buffer with load forwarding. Claude added issue-enable and
+prefetch-address ports to `stream_prefetch.sv`, the `prepare.py
+--write-buffer` staging option and testbench counters, and a random
+pipeline test with mutants. The test found one RTL bug (lost data phase
+during wait states), which Claude fixed. Claude ran the 128-run regression
+and SAED32 synthesis, including a timing fix that kept cycle counts the
+same. Results are in `results/write-buffer-2026-12-08/summary.json` and
+`hardware/eda/write-buffer.md`.
+
+2026-12-08, Claude Code (Claude Opus 5.5). Prompt: "go ahead with P2 packed
+sw epilogue". Claude added the opt-in `PROJECT_PACKED_SW_EPILOGUE` path to
+`experiments/tflm-linear/linear_kernel.h` and the `XP*-sw` and `-nc` layout
+control variants to `hardware/eda/build_workloads.py`. Claude diagnosed two
+code-generation effects: hot-loop spills that thrashed the stream buffer,
+and I-cache line-straddle placement. Claude ran 260 Verilator runs on the
+existing core builds and checked that the historical images are
+byte-identical. Results are in `results/sw-epilogue-2026-12-08/summary.json`
+and `hardware/eda/sw-epilogue.md`.
+
+2026-12-08, Claude Code (Claude Opus 5.5). Prompt: "go ahead with P8 Zbkb
+packh/packw". Claude added the `prepare.py --zbkb` staging option, which
+enables CV-Wally's existing Zbkb unit. Claude added a Zbkb path to the P2
+epilogue in `experiments/tflm-linear/linear_kernel.h` and the `XP*-zbkb`
+variants to `hardware/eda/build_workloads.py`. Claude built and regressed
+five Zbkb cores in Verilator and ran SAED32 synthesis of the full
+configuration on `ws26`. Results are in
+`results/zbkb-pack-2026-12-08/summary.json` and `hardware/eda/zbkb-pack.md`.
+
+2026-12-08, Claude Code (Claude Opus 5.5). Prompt: "go ahead with P9
+line-straddle-free hot loops and rethink what is the true bottleneck and
+proceed". Claude added stall-attribution counters to
+`hardware/eda/kernel_tb.sv` and found that load-use bubbles and taken-branch
+flushes dominated. Claude wrote `hardware/eda/gen_microkernel.py`, which
+generates a hand-scheduled R=4 assembly microkernel into
+`experiments/tflm-linear/linear_kernel.h`, and added the activation
+interleave path and the `XP4-mk`/`XP4-il` variants. Claude ran regressions,
+edge-shape tests and mutants in Verilator. Results are in
+`results/microkernel-2026-12-08/summary.json` and
+`hardware/eda/microkernel.md`.

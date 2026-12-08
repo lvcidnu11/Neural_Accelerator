@@ -169,6 +169,197 @@ template<int B> PROJECT_LINEAR_ATTR void linear(
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Packed-weight variant (prototype). Layout is prepared once, outside Invoke:
+//   packed[(g*(k/8)+kb)*4+j] = bytes w[(4g+j)*k + 8kb .. +7]
+// so one channel group's four weight words are contiguous and addressed with
+// immediate offsets from a single pointer (no per-load address add). Row
+// blocking reuses each weight word across input rows. Requant parameters are packed
+// once per channel in requant8 rs2 format. Requires k%8==0, n%4==0 and an
+// 8-byte-aligned input; callers keep the generic linear<B> as fallback.
+inline uint64_t pack_requant(int32_t multiplier,int shift) {
+  return uint64_t(uint32_t(multiplier))|(uint64_t(uint8_t(shift))<<32);
+}
+inline bool packable(int k,int n) { return k%8==0 && n%4==0; }
+inline void pack_weights4(const int8_t* w,uint64_t* packed,int k,int n) {
+  const int kb=k/8;
+  for (int g=0;g<n/4;++g) for (int b=0;b<kb;++b) for (int j=0;j<4;++j)
+    packed[(g*kb+b)*4+j]=load8(w+(4*g+j)*k+8*b);
+}
+inline int8_t finish_packed(uint64_t acc,uint64_t params,const int8_t* lut) {
+#if defined(__riscv) && !defined(PROJECT_SCALAR_BASELINE) && defined(PROJECT_PACKED_LEAN_EPILOGUE)
+  // requant8 ignores rs1[63:32] and returns a sign-extended INT8 in all 64
+  // bits (ISA.md), so skip the C-level low32/int8 re-extensions.
+  const int64_t q=int64_t(requant8_bits(acc,params));
+  return lut ? lut[q+128] : int8_t(q);
+#elif defined(__riscv) && !defined(PROJECT_SCALAR_BASELINE)
+  int8_t q=requant8_int8(low32(acc),params);
+#else
+  int32_t multiplier=int32_t(uint32_t(params));
+  int shift=int(int8_t(uint8_t(params>>32)));
+  int8_t q=requant(low32(acc),multiplier,shift);
+#endif
+  return lut ? lut[static_cast<int>(q)+128] : q;
+}
+// P2 packed-store epilogue (PROJECT_PACKED_SW_EPILOGUE): the four adjacent
+// outputs of one row (channels c..c+3) leave in one 32-bit sw instead of four
+// sb, so each row of a channel group costs one bus write. Used only when the
+// output is 4-byte aligned and no LUT is applied; n%4==0 is already required,
+// so every row segment is then aligned too.
+inline uint32_t pack4(int8_t q0,int8_t q1,int8_t q2,int8_t q3) {
+  return uint32_t(uint8_t(q0))|(uint32_t(uint8_t(q1))<<8)|
+         (uint32_t(uint8_t(q2))<<16)|(uint32_t(uint8_t(q3))<<24);
+}
+inline void store4(int8_t* p,uint32_t v) {
+  __builtin_memcpy(__builtin_assume_aligned(p,4),&v,4);
+}
+// Word=true selects the P2 epilogue at compile time, so the hot loop carries
+// no extra flag and no byte-store fallback code. The two bodies are separate
+// functions: inlined together, GCC spilled two activation-row offsets in the
+// word-path hot loop, and those stack reloads thrashed the stream buffer.
+// Without the macro the body is linear_packed itself, which keeps the
+// historical XP binaries byte-identical.
+#ifdef PROJECT_PACKED_SW_EPILOGUE
+template<int R,bool Word> __attribute__((noinline)) void linear_packed_body(
+    const int8_t* x,const uint64_t* packed,const int32_t* bias,const uint64_t* params,
+    int8_t* output,int m,int k,int n,const int8_t* lut) {
+#else
+template<int R,bool Word=false> PROJECT_LINEAR_ATTR void linear_packed(
+    const int8_t* x,const uint64_t* packed,const int32_t* bias,const uint64_t* params,
+    int8_t* output,int m,int k,int n,const int8_t* lut=nullptr) {
+#endif
+  static_assert(R >= 1 && R <= 4, "supported row blocking");
+  const int kb=k/8;
+  int row=0;
+  if constexpr (R >= 3) {
+    for (; row + R <= m; row += R) {
+      const uint64_t* weight_group = packed;
+      for (int channel = 0; channel < n; channel += 4, weight_group += 4*kb) {
+        uint64_t accumulators[4][R];
+        #pragma GCC unroll 4
+        for (int c = 0; c < 4; ++c) {
+          #pragma GCC unroll 4
+          for (int r = 0; r < R; ++r)
+            accumulators[c][r] = uint64_t(int64_t(bias[channel+c]));
+        }
+        const int8_t* activation = x + row*k;
+        const uint64_t* weight = weight_group;
+        const uint64_t* end = weight_group + 4*kb;
+#ifdef PROJECT_PACKED_UNROLL
+        #pragma GCC unroll 2
+#endif
+        for (; weight != end; weight += 4, activation += 8) {
+          uint64_t activation_words[R];
+          #pragma GCC unroll 4
+          for (int r = 0; r < R; ++r)
+            activation_words[r] = load8(activation + r*k);
+          #pragma GCC unroll 4
+          for (int c = 0; c < 4; ++c) {
+            const uint64_t weight_word = weight[c];
+            #pragma GCC unroll 4
+            for (int r = 0; r < R; ++r)
+              accumulators[c][r] = mac(accumulators[c][r],activation_words[r],weight_word);
+          }
+        }
+        if constexpr (Word) {
+          // Channel-outer: each accumulator folds into its row word as it
+          // dies, so the epilogue needs no more registers than the loop.
+          uint32_t words[R];
+          #pragma GCC unroll 4
+          for (int c = 0; c < 4; ++c) {
+            const uint64_t parameter = params[channel+c];
+            #pragma GCC unroll 4
+            for (int r = 0; r < R; ++r) {
+              const uint32_t b = uint8_t(finish_packed(accumulators[c][r],parameter,nullptr));
+              words[r] = c == 0 ? b : words[r] | (b << (8*c));
+            }
+          }
+          int8_t* y=output+row*n+channel;
+          #pragma GCC unroll 4
+          for (int r = 0; r < R; ++r, y += n) store4(y,words[r]);
+        } else {
+          #pragma GCC unroll 4
+          for (int c = 0; c < 4; ++c) {
+            const uint64_t parameter = params[channel+c];
+            #pragma GCC unroll 4
+            for (int r = 0; r < R; ++r)
+              output[(row+r)*n+channel+c] = finish_packed(accumulators[c][r],parameter,lut);
+          }
+        }
+      }
+    }
+  }
+  if constexpr(R>=2) {
+    for (;row+2<=m;row+=2) {
+      const uint64_t* wg=packed;
+      int8_t* y0=output+row*n; int8_t* y1=y0+n;
+      for (int c=0;c<n;c+=4,wg+=4*kb) {
+        uint64_t a0=uint64_t(int64_t(bias[c])),a1=uint64_t(int64_t(bias[c+1]));
+        uint64_t a2=uint64_t(int64_t(bias[c+2])),a3=uint64_t(int64_t(bias[c+3]));
+        uint64_t b0=a0,b1=a1,b2=a2,b3=a3;
+        const int8_t* xa=x+row*k; const int8_t* xb=xa+k;
+        const uint64_t* wp=wg; const uint64_t* end=wg+4*kb;
+#ifdef PROJECT_PACKED_UNROLL
+#pragma GCC unroll 2
+#endif
+        for (;wp!=end;wp+=4,xa+=8,xb+=8) {
+          const uint64_t va=load8(xa),vb=load8(xb);
+          const uint64_t w0=wp[0],w1=wp[1],w2=wp[2],w3=wp[3];
+          a0=mac(a0,va,w0); b0=mac(b0,vb,w0);
+          a1=mac(a1,va,w1); b1=mac(b1,vb,w1);
+          a2=mac(a2,va,w2); b2=mac(b2,vb,w2);
+          a3=mac(a3,va,w3); b3=mac(b3,vb,w3);
+        }
+        const uint64_t p0=params[c],p1=params[c+1],p2=params[c+2],p3=params[c+3];
+        if constexpr (Word) {
+          store4(y0+c,pack4(finish_packed(a0,p0,nullptr),finish_packed(a1,p1,nullptr),
+                            finish_packed(a2,p2,nullptr),finish_packed(a3,p3,nullptr)));
+          store4(y1+c,pack4(finish_packed(b0,p0,nullptr),finish_packed(b1,p1,nullptr),
+                            finish_packed(b2,p2,nullptr),finish_packed(b3,p3,nullptr)));
+          continue;
+        }
+        y0[c]=finish_packed(a0,p0,lut); y1[c]=finish_packed(b0,p0,lut);
+        y0[c+1]=finish_packed(a1,p1,lut); y1[c+1]=finish_packed(b1,p1,lut);
+        y0[c+2]=finish_packed(a2,p2,lut); y1[c+2]=finish_packed(b2,p2,lut);
+        y0[c+3]=finish_packed(a3,p3,lut); y1[c+3]=finish_packed(b3,p3,lut);
+      }
+    }
+  }
+  for (;row<m;++row) {
+    const uint64_t* wg=packed;
+    int8_t* y0=output+row*n;
+    for (int c=0;c<n;c+=4,wg+=4*kb) {
+      uint64_t a0=uint64_t(int64_t(bias[c])),a1=uint64_t(int64_t(bias[c+1]));
+      uint64_t a2=uint64_t(int64_t(bias[c+2])),a3=uint64_t(int64_t(bias[c+3]));
+      const int8_t* xa=x+row*k;
+      const uint64_t* wp=wg; const uint64_t* end=wg+4*kb;
+      for (;wp!=end;wp+=4,xa+=8) {
+        const uint64_t va=load8(xa);
+        a0=mac(a0,va,wp[0]); a1=mac(a1,va,wp[1]);
+        a2=mac(a2,va,wp[2]); a3=mac(a3,va,wp[3]);
+      }
+      if constexpr (Word) {
+        store4(y0+c,pack4(finish_packed(a0,params[c],nullptr),finish_packed(a1,params[c+1],nullptr),
+                          finish_packed(a2,params[c+2],nullptr),finish_packed(a3,params[c+3],nullptr)));
+        continue;
+      }
+      y0[c]=finish_packed(a0,params[c],lut); y0[c+1]=finish_packed(a1,params[c+1],lut);
+      y0[c+2]=finish_packed(a2,params[c+2],lut); y0[c+3]=finish_packed(a3,params[c+3],lut);
+    }
+  }
+}
+#ifdef PROJECT_PACKED_SW_EPILOGUE
+template<int R> PROJECT_LINEAR_ATTR void linear_packed(
+    const int8_t* x,const uint64_t* packed,const int32_t* bias,const uint64_t* params,
+    int8_t* output,int m,int k,int n,const int8_t* lut=nullptr) {
+  if (!lut && (reinterpret_cast<uintptr_t>(output)&3)==0) {
+    linear_packed_body<R,true>(x,packed,bias,params,output,m,k,n,nullptr);
+    return;
+  }
+  linear_packed_body<R,false>(x,packed,bias,params,output,m,k,n,lut);
+}
+#endif
 #undef PROJECT_LINEAR_ATTR
 } // namespace project
 #endif

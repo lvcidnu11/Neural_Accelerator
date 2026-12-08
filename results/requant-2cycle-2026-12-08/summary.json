@@ -1,0 +1,1250 @@
+{
+  "date": "2026-12-08",
+  "host": "ws26",
+  "tools": {
+    "vcs": "Synopsys VCS T-2022.06",
+    "verilator": "Verilator 5.050",
+    "iverilog": "Icarus Verilog 13.0",
+    "dc": "Synopsys Design Compiler X-2025.06",
+    "gcc": "riscv-none-elf-g++ (xPack GNU RISC-V Embedded GCC arm64) 15.2.0",
+    "objcopy": "GNU objcopy (xPack GNU RISC-V Embedded GCC arm64) 2.45"
+  },
+  "reproducible_workloads": {
+    "seed": 6455,
+    "small_tile": {
+      "shapes": [
+        [
+          2,
+          192,
+          8
+        ],
+        [
+          2,
+          193,
+          7
+        ],
+        [
+          1,
+          9,
+          5
+        ],
+        [
+          1,
+          7,
+          1
+        ]
+      ],
+      "shape_hashes": [
+        {
+          "index": 0,
+          "shape": [
+            2,
+            192,
+            8
+          ],
+          "inputs_sha256": "e3a781da869165ad7f48bbeffcd6e2dc2078078c43cd5211d416680f766c877a",
+          "expected_output_sha256": "a863a03220d4efb307ec19e3fff5fa538b5101d0d3d25d1d9f03777c8959b3af"
+        },
+        {
+          "index": 1,
+          "shape": [
+            2,
+            193,
+            7
+          ],
+          "inputs_sha256": "f8ff95014991b74d76915353fe09c15da0458f8c8e95e17d66a893d98c2b6295",
+          "expected_output_sha256": "035ed8d8af3de7a6c71a7c7212768e69daf6df72318ed778465380ca2f47bde4"
+        },
+        {
+          "index": 2,
+          "shape": [
+            1,
+            9,
+            5
+          ],
+          "inputs_sha256": "26cde6d09f36cceb0e3cc5a6fa0d4f092ad0eb3747a462d4b2f5373da7529903",
+          "expected_output_sha256": "754df767b2d0d75cf4e26e7e2372f393099b30dfe168e648bc6e4713f2220207"
+        },
+        {
+          "index": 3,
+          "shape": [
+            1,
+            7,
+            1
+          ],
+          "inputs_sha256": "da8ec3d071322c5d16da5695b53c46feec663d02038141088e36ebcb2db027d5",
+          "expected_output_sha256": "5ea6a96ab0150456ef34ca30e086c991696f8f59f18439a9e8cd5e565189f13b"
+        }
+      ],
+      "reference_copies": true,
+      "reference_copies_note": "Preserves std::memcpy in linear_kernel.h for B1/X1/X2 so the small-tile binaries match the historical reference-kernel SHA-256 digests byte for byte. Packed variants use __builtin_memcpy as in build_packed_tile.py.",
+      "source_files_sha256": {
+        "start.S": "acde8a3eb30a7cf7e389ee6efdbd574373c36ea03a4498a54b58e6886b2059b6",
+        "link.ld": "283082ece5df752e2d165152c7bfdf5f144e8d472ea4b7d79fd08ab07025495a",
+        "generated_kernel.cc": "ec491967c95e00676c9603c2da890a216bd46263ea75bfce7084d5769e391905",
+        "packed_kernel.cc": "b49d73e17d37271aa7fdb68b349991085b773aed880c2155189e8238842983d3",
+        "linear_kernel.h": "540bbc8983c108d515ca3b7e12f76203f57cc42101544bd62ac800ad44167156",
+        "qmac8.h": "2e70086896dfd948ac84ea48865de622fe7241c615d4f5280e08ed29a95f7023",
+        "requant8.h": "07ebbca688c00be4da94ffe332148776a601d16fd7552f0280c37fcea87a7973"
+      },
+      "row_major_images_sha256": {
+        "B1": "15d45c427085fb19024b40d1f7ee524f865a3372b29e1ed74da0b2850e3b371c",
+        "X1": "e7664cd49b33b78b8a80b8aa23d6e861592b40e1f9633cb2fe905bdb0dc70c9a",
+        "X2": "7365d6af64c202b8825d3c6723ba40f0107ccd5cc550c604ef67e21e91a4bf56"
+      },
+      "packed_images_sha256": {
+        "X2-packed-control": "cd6c9a26d931c7af26843fadbc1a372f952e611758fcaf5745f35625432b83c3",
+        "XP1": "011eed8195a482e09c505aca3aa22f48ba80e1f890807ec61ae06ec05a833e15",
+        "XP2": "2ab652d1e4206f52805ae1aca713c8187ee123c6a87224f8078aecdb43a097a4",
+        "XP2-tuned": "c0558f33124534d36371ffe18f861288c73074fad237e9e4d1cbd28059bc88ce",
+        "XP3-tuned": "932165bc1a5a31fb74636ba1a8778299330edaba6e06d7fde686cfe01a443f49",
+        "XP4-tuned": "6c6813fa2ccb7770e4eb8b04ba1c2d981a3943611edd19c372e8b55c4bc6009b"
+      }
+    },
+    "large_tile": {
+      "shapes": [
+        [
+          16,
+          192,
+          64
+        ],
+        [
+          2,
+          193,
+          7
+        ],
+        [
+          1,
+          9,
+          5
+        ],
+        [
+          1,
+          7,
+          1
+        ]
+      ],
+      "shape_hashes": [
+        {
+          "index": 0,
+          "shape": [
+            16,
+            192,
+            64
+          ],
+          "inputs_sha256": "384f1e0f59ee8c8a5dc4e2bd0e65247040e720d0e04518b50195b6417a0822e9",
+          "expected_output_sha256": "3b5c592be7c316f12bd17f32b834de4b8a20f98c2d01b9ad320f53a82da88f98"
+        },
+        {
+          "index": 1,
+          "shape": [
+            2,
+            193,
+            7
+          ],
+          "inputs_sha256": "626ce4526d546762275273aec44997ab6a852a76bf563d846f50abe68fbf8e22",
+          "expected_output_sha256": "f73dca48adb78faa5bf2bcfec2f639fc94dfe3e5527d75453a16eca1dd05c168"
+        },
+        {
+          "index": 2,
+          "shape": [
+            1,
+            9,
+            5
+          ],
+          "inputs_sha256": "54fc5f6a1e349ca7e2cac25302b66ff7f79f2772bb110846758fe539592eb6c5",
+          "expected_output_sha256": "87c4702b93bfd1f124cc190e0f9aee1de8872c56cd818be7b7a5367a90e1e79c"
+        },
+        {
+          "index": 3,
+          "shape": [
+            1,
+            7,
+            1
+          ],
+          "inputs_sha256": "f6b4630d803667cc3a1d1dc0c31ab8bb7bc199d1f12b0a58415648b085c7a792",
+          "expected_output_sha256": "8c195bee88fef29e802cebb050c2bddec7736ba159030f631b7a4f2217198dc4"
+        }
+      ],
+      "reference_copies": false,
+      "reference_copies_note": "Uses __builtin_memcpy in linear_kernel.h for all variants, matching the historical large-kernel and packed-tile SHA-256 digests byte for byte.",
+      "x2_packed_control_matches_x2": true,
+      "source_files_sha256": {
+        "start.S": "acde8a3eb30a7cf7e389ee6efdbd574373c36ea03a4498a54b58e6886b2059b6",
+        "link.ld": "283082ece5df752e2d165152c7bfdf5f144e8d472ea4b7d79fd08ab07025495a",
+        "generated_kernel.cc": "909abf0888c2a82a7eeefcf4cd173d5270b47dea3767bf7a7424a414572a231c",
+        "packed_kernel.cc": "55258d4173660a403d48e69a4e28ac5057facb0c41f9d0abd9b36b47e36c73fa",
+        "linear_kernel.h": "540bbc8983c108d515ca3b7e12f76203f57cc42101544bd62ac800ad44167156",
+        "qmac8.h": "2e70086896dfd948ac84ea48865de622fe7241c615d4f5280e08ed29a95f7023",
+        "requant8.h": "07ebbca688c00be4da94ffe332148776a601d16fd7552f0280c37fcea87a7973"
+      },
+      "row_major_images_sha256": {
+        "B1": "67d2c47832a2a35c642da8496d48a99a1344438640fa8623f0fa3f1be2d1acc8",
+        "X1": "4624b0e47063125531e747a8ada1203538848ad862ea2707242a44cd73645db0",
+        "X2": "37b57455681a964b2b0be5fa03613f89a360008f9f9a6cb841dd54a0e4648e0c"
+      },
+      "packed_images_sha256": {
+        "X2-packed-control": "37b57455681a964b2b0be5fa03613f89a360008f9f9a6cb841dd54a0e4648e0c",
+        "XP1": "60d6e00e17bec8104bc723735198b61fb2dc7f9cd0731e53d3420d1825e00067",
+        "XP2": "fd2dec89621853520853bad81acd9706820990d900a7839ce234503a79511280",
+        "XP2-tuned": "83f16527775a074ccc0fe01b87b5c77306727910d619ae728727e98d522cdf16",
+        "XP3-tuned": "72f735f2af95ccd92b72c54f1f62a7f107a3eec045c76083c53a63facd932834",
+        "XP4-tuned": "4fed2066c80f7e7b92f244d2e81a26b2749e2424ea67de1d83486d10a8958bef"
+      }
+    }
+  },
+  "verification": {
+    "differential_vectors_1cycle": 189248,
+    "differential_vectors_2cycle": 189248,
+    "backpressure_hold_checks": 4852,
+    "reset_and_kill_abort_checks": 6,
+    "directed_pipeline_vcs": {
+      "wait-0": {
+        "cycles": 908,
+        "retired": 435,
+        "wait": 0,
+        "i_beats": 80,
+        "d_beats": 116,
+        "d_write_beats": 54,
+        "i_access": 508,
+        "i_miss": 10,
+        "d_access": 0,
+        "d_miss": 0,
+        "i_stall": 117,
+        "d_stall": 232,
+        "requant_busy": 16,
+        "requant_stall": 16,
+        "raw_log_sha256": "2d8855a7eaa396983674cd616342fa3128740f45994da3d8e13c36fc3ee271f2"
+      },
+      "wait-3": {
+        "cycles": 1496,
+        "retired": 435,
+        "wait": 3,
+        "i_beats": 80,
+        "d_beats": 116,
+        "d_write_beats": 54,
+        "i_access": 508,
+        "i_miss": 10,
+        "d_access": 0,
+        "d_miss": 0,
+        "i_stall": 357,
+        "d_stall": 580,
+        "requant_busy": 16,
+        "requant_stall": 16,
+        "raw_log_sha256": "d61276b6a3931c5ef94c335d8cae3019ff9925f1e014e345d01c30ae329f6bae"
+      }
+    }
+  },
+  "staged_bundles": {
+    "round_bit_1cycle_source_changes": [
+      "src/privileged/csrc.sv: guard empty HPM counter slice",
+      "src/cache/cacheway.sv: select staged cache SRAM adapters",
+      "src/ieu/requant8.sv: round after shifting"
+    ],
+    "round_bit_2cycle_source_changes": [
+      "src/privileged/csrc.sv: guard empty HPM counter slice",
+      "src/cache/cacheway.sv: select staged cache SRAM adapters",
+      "src/ieu/requant8.sv: two-cycle rounding-bit datapath with product register and valid/busy handshake",
+      "src/ieu/datapath.sv: connect RequantActiveE, kill_e (FlushM & ~StallE), StallM, and RequantBusyE",
+      "src/ieu/ieu.sv: export RequantBusyE to core hazard control",
+      "src/hazard/hazard.sv: include RequantBusyE in StallECause and BPWrongE mask",
+      "src/wally/wallypipelinedcore.sv: wire RequantBusyE from IEU to hazard unit"
+    ]
+  },
+  "saed32_icache_only_synthesis": {
+    "constraint_period_ns": 2.0,
+    "corner": "SAED32 RVT / SRAM TT, 1.05 V, 25 C, top wire-load model",
+    "sram_macros": 24,
+    "round_bit_1cycle": {
+      "worst_setup_slack_ns": -12.4102,
+      "estimated_minimum_period_ns": 14.4102,
+      "estimated_clock_mhz": 69.3953,
+      "mapped_cell_area_um2": 650145.730687,
+      "mapped_cell_area_mm2": 0.650146,
+      "critical_path_startpoint": "core/ieu/c/Rs1EReg/q_reg[2]",
+      "critical_path_endpoint": "core/ieu/dp/IEUResultMReg/q_reg[34]",
+      "critical_path_unit": "requant8"
+    },
+    "round_bit_2cycle": {
+      "worst_setup_slack_ns": -11.6628,
+      "register_setup_slack_ns": -11.6628,
+      "estimated_minimum_period_ns": 13.6628,
+      "estimated_clock_mhz": 73.1914,
+      "combinational_area_um2": 132045.852119,
+      "noncombinational_area_um2": 35738.747024,
+      "standard_cell_area_um2": 167784.599143,
+      "sram_macro_area_um2": 480746.554688,
+      "mapped_cell_area_um2": 648531.15383,
+      "mapped_cell_area_mm2": 0.648531,
+      "critical_path_startpoint": "core/mdu.mdu/div.div/dabsreg/q_reg[59]",
+      "critical_path_endpoint": "core/mdu.mdu/div.div/wreg/q_reg[42]",
+      "critical_path_unit": "integer divider (mdu.div)",
+      "period_change_vs_1cycle_percent": -5.1866,
+      "area_change_vs_1cycle_percent": -0.2483,
+      "reports_sha256": {
+        "area.rpt": "c07d8d44759fc8b741f48ba470ca60b5bd5e3066a136a3a844bf2b96b73c7282",
+        "clocks.rpt": "4f490c4ccb9d3efdfb628d87e0ac896fb824aeee4ab9bb7a570cf6ecab96cf69",
+        "constraints.rpt": "65f03d76c2e9698b1fd42309805b46c968a0c23c002520397ec6f89f349ff71f",
+        "elaboration.rpt": "9d93326805ff285b27288360cd09cf30c8a34ace34d9d548e40eb648f1b6874a",
+        "register_timing.rpt": "0f934d236d253df0842a36decaf83212c061f935e9f0b8a6f463519aac6aa598",
+        "timing.rpt": "4e0f92d406b521556060f6f527c56a57400f3e352c2f2628ea4cdd6c4261ce55"
+      }
+    }
+  },
+  "vcs_icache_counters_1cycle": {
+    "small": {
+      "wait-0": {
+        "B1": {
+          "cycles": 30401,
+          "retired": 19326,
+          "wait": 0,
+          "i_beats": 128,
+          "d_beats": 4150,
+          "d_write_beats": 136,
+          "i_access": 21040,
+          "i_miss": 16,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 972,
+          "d_stall": 8300,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "5a275e26c82911248ada3325f3824d812a44edf0f89f18eac909b57b11ba62eb"
+        },
+        "X1": {
+          "cycles": 5173,
+          "retired": 2505,
+          "wait": 0,
+          "i_beats": 136,
+          "d_beats": 802,
+          "d_write_beats": 138,
+          "i_access": 2753,
+          "i_miss": 17,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 185,
+          "d_stall": 1604,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "8d638d871e0fb568afcaca988e398e8428f1954783bac3d5428a115517f5c047"
+        },
+        "X2": {
+          "cycles": 4858,
+          "retired": 2369,
+          "wait": 0,
+          "i_beats": 112,
+          "d_beats": 784,
+          "d_write_beats": 130,
+          "i_access": 2570,
+          "i_miss": 14,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 161,
+          "d_stall": 1568,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "143eff56af20d095a29ccab89636cebd56d5b3c296cdc28297ad294ae30d9a9c"
+        },
+        "XP2-tuned": {
+          "cycles": 1963,
+          "retired": 997,
+          "wait": 0,
+          "i_beats": 96,
+          "d_beats": 389,
+          "d_write_beats": 48,
+          "i_access": 1038,
+          "i_miss": 13,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 128,
+          "d_stall": 778,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "8e67bb6a9a868d7678374326b81a0225574f8632a835bd9614b21476272c428b"
+        },
+        "XP4-tuned": {
+          "cycles": 2038,
+          "retired": 1010,
+          "wait": 0,
+          "i_beats": 144,
+          "d_beats": 385,
+          "d_write_beats": 47,
+          "i_access": 1056,
+          "i_miss": 18,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 190,
+          "d_stall": 770,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "b9831e2ad20a094abc5cb7479dc08de5ea23bbf3bacfb093c8e4fcef13ca9dd2"
+        }
+      },
+      "wait-3": {
+        "B1": {
+          "cycles": 43235,
+          "retired": 19326,
+          "wait": 3,
+          "i_beats": 128,
+          "d_beats": 4150,
+          "d_write_beats": 136,
+          "i_access": 21040,
+          "i_miss": 16,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 1371,
+          "d_stall": 20750,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "bf1bd5c50c57d683d7dbe0e731bca20a38be0b1ea07255afbef9798e0b973482"
+        },
+        "X1": {
+          "cycles": 7987,
+          "retired": 2505,
+          "wait": 3,
+          "i_beats": 136,
+          "d_beats": 802,
+          "d_write_beats": 138,
+          "i_access": 2753,
+          "i_miss": 17,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 605,
+          "d_stall": 4010,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "421adda81f925d4f720caec89666b53fd5f54a21262614ee6927fa7e04ecaa0e"
+        },
+        "X2": {
+          "cycles": 7546,
+          "retired": 2369,
+          "wait": 3,
+          "i_beats": 112,
+          "d_beats": 784,
+          "d_write_beats": 130,
+          "i_access": 2570,
+          "i_miss": 14,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 503,
+          "d_stall": 3920,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "29f45e5226763470c4ba2c53c3c2d2b6f44543f13011c944215909c6263160ed"
+        },
+        "XP2-tuned": {
+          "cycles": 3418,
+          "retired": 997,
+          "wait": 3,
+          "i_beats": 96,
+          "d_beats": 389,
+          "d_write_beats": 48,
+          "i_access": 1038,
+          "i_miss": 13,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 431,
+          "d_stall": 1945,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "461b957fe3b98c35516612305122556b840911f0dfca1912b480c961826ffa5e"
+        },
+        "XP4-tuned": {
+          "cycles": 3625,
+          "retired": 1010,
+          "wait": 3,
+          "i_beats": 144,
+          "d_beats": 385,
+          "d_write_beats": 47,
+          "i_access": 1056,
+          "i_miss": 18,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 637,
+          "d_stall": 1925,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "d58663cacc381f98a52a5eb2d4c861d1691125194906f7255cc821fd7f15ae8e"
+        }
+      }
+    },
+    "large": {
+      "wait-0": {
+        "B1": {
+          "cycles": 1867122,
+          "retired": 1204147,
+          "wait": 0,
+          "i_beats": 120,
+          "d_beats": 251731,
+          "d_write_beats": 1909,
+          "i_access": 1308140,
+          "i_miss": 15,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 50108,
+          "d_stall": 503462,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "f5214c8d7140e1055f2f8f01fc577fa74e50d2d028581819e7768e8082837246"
+        },
+        "X1": {
+          "cycles": 253084,
+          "retired": 125471,
+          "wait": 0,
+          "i_beats": 120,
+          "d_beats": 35674,
+          "d_write_beats": 1116,
+          "i_access": 144183,
+          "i_miss": 15,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 6812,
+          "d_stall": 71348,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "f62ffd32fa062c6631205b12d372bcdc56e9b11e9e94303d041519ab65c94133"
+        },
+        "X2": {
+          "cycles": 225978,
+          "retired": 114209,
+          "wait": 0,
+          "i_beats": 96,
+          "d_beats": 35573,
+          "d_write_beats": 1111,
+          "i_access": 121913,
+          "i_miss": 12,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 380,
+          "d_stall": 71146,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "4b911116c96683651d2f01f4aa778a8ccedc0e0a257581b7a39cfd822f10b1a1"
+        },
+        "XP2-tuned": {
+          "cycles": 102567,
+          "retired": 56017,
+          "wait": 0,
+          "i_beats": 96,
+          "d_beats": 21165,
+          "d_write_beats": 1336,
+          "i_access": 58076,
+          "i_miss": 12,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 256,
+          "d_stall": 42330,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "378fc6ef11ad571c57267a6282b6b1b47d7926f6c8bf1bdf7149eefa92a9c631"
+        },
+        "XP4-tuned": {
+          "cycles": 91690,
+          "retired": 49960,
+          "wait": 0,
+          "i_beats": 144,
+          "d_beats": 16034,
+          "d_write_beats": 1627,
+          "i_access": 50999,
+          "i_miss": 19,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 254,
+          "d_stall": 32068,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "3cb1c7f8f69f616222a0731b7abb06ff26ee5ffae804984e4dd704c70fa6afd9"
+        }
+      },
+      "wait-3": {
+        "X1": {
+          "cycles": 360466,
+          "retired": 125471,
+          "wait": 3,
+          "i_beats": 120,
+          "d_beats": 35674,
+          "d_write_beats": 1116,
+          "i_access": 144183,
+          "i_miss": 15,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 7178,
+          "d_stall": 178370,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "d0082b915c976a9d2681d90b4a6198e773576343a281b5a04652048375176705"
+        },
+        "X2": {
+          "cycles": 332985,
+          "retired": 114209,
+          "wait": 3,
+          "i_beats": 96,
+          "d_beats": 35573,
+          "d_write_beats": 1111,
+          "i_access": 121913,
+          "i_miss": 12,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 677,
+          "d_stall": 177865,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "d713ab5a85910dd3925537e8bb1784b5abe160207bba94714f806a6799f2b4de"
+        },
+        "XP2-tuned": {
+          "cycles": 166350,
+          "retired": 56017,
+          "wait": 3,
+          "i_beats": 96,
+          "d_beats": 21165,
+          "d_write_beats": 1336,
+          "i_access": 58076,
+          "i_miss": 12,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 559,
+          "d_stall": 105825,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "058b6dde3a51b04beb8ebab312f639691680412837f8b86ad32a0fc266200bbf"
+        },
+        "XP4-tuned": {
+          "cycles": 140224,
+          "retired": 49960,
+          "wait": 3,
+          "i_beats": 144,
+          "d_beats": 16034,
+          "d_write_beats": 1627,
+          "i_access": 50999,
+          "i_miss": 19,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 707,
+          "d_stall": 80170,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "05d49b2aa7cbb8e25ead71446077ee9d6eae008dd9a2ea88fa0f4853e390a7c6"
+        }
+      }
+    }
+  },
+  "vcs_icache_counters_2cycle": {
+    "small": {
+      "wait-0": {
+        "B1": {
+          "cycles": 30401,
+          "retired": 19326,
+          "wait": 0,
+          "i_beats": 128,
+          "d_beats": 4150,
+          "d_write_beats": 136,
+          "i_access": 21040,
+          "i_miss": 16,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 972,
+          "d_stall": 8300,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "ad76cb75f02c7dd045ed1d91ae6e06f018fb84c6cc095128760c8597f22ed64a"
+        },
+        "X1": {
+          "cycles": 5173,
+          "retired": 2505,
+          "wait": 0,
+          "i_beats": 136,
+          "d_beats": 802,
+          "d_write_beats": 138,
+          "i_access": 2753,
+          "i_miss": 17,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 185,
+          "d_stall": 1604,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "4284c14045cc84efdb277a29318dc897e0408f2603a6339dab1148f81fd2e4e7"
+        },
+        "X2": {
+          "cycles": 4873,
+          "retired": 2369,
+          "wait": 0,
+          "i_beats": 112,
+          "d_beats": 784,
+          "d_write_beats": 130,
+          "i_access": 2570,
+          "i_miss": 14,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 161,
+          "d_stall": 1568,
+          "requant_busy": 16,
+          "requant_stall": 15,
+          "raw_log_sha256": "9110c9f2948ae5bc837878dbede084eb3de922d43d78c01322eff64eabf1a199"
+        },
+        "XP2-tuned": {
+          "cycles": 1963,
+          "retired": 997,
+          "wait": 0,
+          "i_beats": 96,
+          "d_beats": 389,
+          "d_write_beats": 48,
+          "i_access": 1038,
+          "i_miss": 13,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 128,
+          "d_stall": 778,
+          "requant_busy": 16,
+          "requant_stall": 0,
+          "raw_log_sha256": "cd0bdb25134791a163edcf43937e85e07ae31a1079aff43b87381aa4fed1f38b"
+        },
+        "XP4-tuned": {
+          "cycles": 2038,
+          "retired": 1010,
+          "wait": 0,
+          "i_beats": 144,
+          "d_beats": 385,
+          "d_write_beats": 47,
+          "i_access": 1056,
+          "i_miss": 18,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 190,
+          "d_stall": 770,
+          "requant_busy": 16,
+          "requant_stall": 0,
+          "raw_log_sha256": "38ab0101fc6d60a25454eb378e88d7d9cfd7c417f18a902b8c391ea20e4b306e"
+        }
+      },
+      "wait-3": {
+        "B1": {
+          "cycles": 43235,
+          "retired": 19326,
+          "wait": 3,
+          "i_beats": 128,
+          "d_beats": 4150,
+          "d_write_beats": 136,
+          "i_access": 21040,
+          "i_miss": 16,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 1371,
+          "d_stall": 20750,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "df8ef58cff5d7bf45cacd269945f0b758bf676672281c5e0b0d268cbaa552748"
+        },
+        "X1": {
+          "cycles": 7987,
+          "retired": 2505,
+          "wait": 3,
+          "i_beats": 136,
+          "d_beats": 802,
+          "d_write_beats": 138,
+          "i_access": 2753,
+          "i_miss": 17,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 605,
+          "d_stall": 4010,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "cafaf1fa377ecc04bdea9f49ad9413c8878c3f1422da3ef9a6f691c759ed0a55"
+        },
+        "X2": {
+          "cycles": 7561,
+          "retired": 2369,
+          "wait": 3,
+          "i_beats": 112,
+          "d_beats": 784,
+          "d_write_beats": 130,
+          "i_access": 2570,
+          "i_miss": 14,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 503,
+          "d_stall": 3920,
+          "requant_busy": 16,
+          "requant_stall": 15,
+          "raw_log_sha256": "b1c142dd5d8a0f297760aa3a9a61cb724c67106e15f1c42c1e144f00d3526e11"
+        },
+        "XP2-tuned": {
+          "cycles": 3418,
+          "retired": 997,
+          "wait": 3,
+          "i_beats": 96,
+          "d_beats": 389,
+          "d_write_beats": 48,
+          "i_access": 1038,
+          "i_miss": 13,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 431,
+          "d_stall": 1945,
+          "requant_busy": 16,
+          "requant_stall": 0,
+          "raw_log_sha256": "610dc91184316731a4a2e2c51ba01c7300a5ffb81a950a8f61ed29ec6cdaf450"
+        },
+        "XP4-tuned": {
+          "cycles": 3625,
+          "retired": 1010,
+          "wait": 3,
+          "i_beats": 144,
+          "d_beats": 385,
+          "d_write_beats": 47,
+          "i_access": 1056,
+          "i_miss": 18,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 637,
+          "d_stall": 1925,
+          "requant_busy": 16,
+          "requant_stall": 0,
+          "raw_log_sha256": "d38002d599d3b07e58c6144b36bd5cb0553b7932900453723b9490f7400639dd"
+        }
+      }
+    },
+    "large": {
+      "wait-0": {
+        "B1": {
+          "cycles": 1867122,
+          "retired": 1204147,
+          "wait": 0,
+          "i_beats": 120,
+          "d_beats": 251731,
+          "d_write_beats": 1909,
+          "i_access": 1308140,
+          "i_miss": 15,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 50108,
+          "d_stall": 503462,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "4243acd9903da277c885a644d526618a6790e490a662238613adf5cad7d209e1"
+        },
+        "X1": {
+          "cycles": 253084,
+          "retired": 125471,
+          "wait": 0,
+          "i_beats": 120,
+          "d_beats": 35674,
+          "d_write_beats": 1116,
+          "i_access": 144183,
+          "i_miss": 15,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 6812,
+          "d_stall": 71348,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "35d6b9ea92ed4950d3a47a9c808c215db1b157b104a2b48e8ae53c67d1ccfa43"
+        },
+        "X2": {
+          "cycles": 227002,
+          "retired": 114209,
+          "wait": 0,
+          "i_beats": 96,
+          "d_beats": 35573,
+          "d_write_beats": 1111,
+          "i_access": 121913,
+          "i_miss": 12,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 380,
+          "d_stall": 71146,
+          "requant_busy": 1024,
+          "requant_stall": 1024,
+          "raw_log_sha256": "3f9de3b7bb248a8cddf0e51c233a58d378019e0a7d088b936cfa2dc1706050a3"
+        },
+        "XP2-tuned": {
+          "cycles": 102567,
+          "retired": 56017,
+          "wait": 0,
+          "i_beats": 96,
+          "d_beats": 21165,
+          "d_write_beats": 1336,
+          "i_access": 58076,
+          "i_miss": 12,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 256,
+          "d_stall": 42330,
+          "requant_busy": 1024,
+          "requant_stall": 0,
+          "raw_log_sha256": "a8fa8e51ea395c7356dcb8917a547189de7bfbd0e4611a42f87f7b521e2c5b90"
+        },
+        "XP4-tuned": {
+          "cycles": 91946,
+          "retired": 49960,
+          "wait": 0,
+          "i_beats": 144,
+          "d_beats": 16034,
+          "d_write_beats": 1627,
+          "i_access": 50999,
+          "i_miss": 19,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 254,
+          "d_stall": 32068,
+          "requant_busy": 1024,
+          "requant_stall": 256,
+          "raw_log_sha256": "26fd4c3a0c382a1d539b6c2ce2a84b8a30bdf7012978b075de8846eea3e175a7"
+        }
+      },
+      "wait-3": {
+        "X1": {
+          "cycles": 360466,
+          "retired": 125471,
+          "wait": 3,
+          "i_beats": 120,
+          "d_beats": 35674,
+          "d_write_beats": 1116,
+          "i_access": 144183,
+          "i_miss": 15,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 7178,
+          "d_stall": 178370,
+          "requant_busy": 0,
+          "requant_stall": 0,
+          "raw_log_sha256": "18e79bb57d74c19dd299e8bc7d3bc0de7715ba9c9ccc227976c95d0f146a0aad"
+        },
+        "X2": {
+          "cycles": 334009,
+          "retired": 114209,
+          "wait": 3,
+          "i_beats": 96,
+          "d_beats": 35573,
+          "d_write_beats": 1111,
+          "i_access": 121913,
+          "i_miss": 12,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 677,
+          "d_stall": 177865,
+          "requant_busy": 1024,
+          "requant_stall": 1024,
+          "raw_log_sha256": "e81142ef5b3dd4065ba5a621fbbd25b90abdfb3d21a9cae8c42c3b57d00b5b1e"
+        },
+        "XP2-tuned": {
+          "cycles": 166350,
+          "retired": 56017,
+          "wait": 3,
+          "i_beats": 96,
+          "d_beats": 21165,
+          "d_write_beats": 1336,
+          "i_access": 58076,
+          "i_miss": 12,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 559,
+          "d_stall": 105825,
+          "requant_busy": 1024,
+          "requant_stall": 0,
+          "raw_log_sha256": "62a7d51f338fc257e9863d54e080f6cbeafb9642a134d6f09bb9beb81192923c"
+        },
+        "XP4-tuned": {
+          "cycles": 140480,
+          "retired": 49960,
+          "wait": 3,
+          "i_beats": 144,
+          "d_beats": 16034,
+          "d_write_beats": 1627,
+          "i_access": 50999,
+          "i_miss": 19,
+          "d_access": 0,
+          "d_miss": 0,
+          "i_stall": 707,
+          "d_stall": 80170,
+          "requant_busy": 1024,
+          "requant_stall": 256,
+          "raw_log_sha256": "61ccf08cc3bb9d1828d078730d54cb9a8469598f3c702b5aaa68d92d358cf8ed"
+        }
+      }
+    }
+  },
+  "execution_time_comparison": {
+    "small": {
+      "wait-0": {
+        "B1": {
+          "retired": 19326,
+          "cycles_1cycle": 30401,
+          "cycles_2cycle": 30401,
+          "added_cycles": 0,
+          "requant_busy_cycles": 0,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 438.0845,
+          "estimated_time_2cycle_us": 415.3628,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 3511.0047,
+          "throughput_per_mm2_2cycle_ips": 3712.2873
+        },
+        "X1": {
+          "retired": 2505,
+          "cycles_1cycle": 5173,
+          "cycles_2cycle": 5173,
+          "added_cycles": 0,
+          "requant_busy_cycles": 0,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 74.544,
+          "estimated_time_2cycle_us": 70.6777,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 20633.6851,
+          "throughput_per_mm2_2cycle_ips": 21816.5949
+        },
+        "X2": {
+          "retired": 2369,
+          "cycles_1cycle": 4858,
+          "cycles_2cycle": 4873,
+          "added_cycles": 15,
+          "requant_busy_cycles": 16,
+          "requant_net_stall_cycles": 15,
+          "estimated_time_1cycle_us": 70.0048,
+          "estimated_time_2cycle_us": 66.5788,
+          "speedup_2cycle_vs_1cycle": 1.051457,
+          "breakeven_period_ns": 14.3658,
+          "throughput_per_mm2_1cycle_ips": 21971.6042,
+          "throughput_per_mm2_2cycle_ips": 23159.7056
+        },
+        "XP2-tuned": {
+          "retired": 997,
+          "cycles_1cycle": 1963,
+          "cycles_2cycle": 1963,
+          "added_cycles": 0,
+          "requant_busy_cycles": 16,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 28.2872,
+          "estimated_time_2cycle_us": 26.8201,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 54374.9633,
+          "throughput_per_mm2_2cycle_ips": 57492.2289
+        },
+        "XP4-tuned": {
+          "retired": 1010,
+          "cycles_1cycle": 2038,
+          "cycles_2cycle": 2038,
+          "added_cycles": 0,
+          "requant_busy_cycles": 16,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 29.368,
+          "estimated_time_2cycle_us": 27.8448,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 52373.922,
+          "throughput_per_mm2_2cycle_ips": 55376.4697
+        }
+      },
+      "wait-3": {
+        "B1": {
+          "retired": 19326,
+          "cycles_1cycle": 43235,
+          "cycles_2cycle": 43235,
+          "added_cycles": 0,
+          "requant_busy_cycles": 0,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 623.025,
+          "estimated_time_2cycle_us": 590.7112,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 2468.7881,
+          "throughput_per_mm2_2cycle_ips": 2610.3214
+        },
+        "X1": {
+          "retired": 2505,
+          "cycles_1cycle": 7987,
+          "cycles_2cycle": 7987,
+          "added_cycles": 0,
+          "requant_busy_cycles": 0,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 115.0943,
+          "estimated_time_2cycle_us": 109.1248,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 13363.9731,
+          "throughput_per_mm2_2cycle_ips": 14130.1171
+        },
+        "X2": {
+          "retired": 2369,
+          "cycles_1cycle": 7546,
+          "cycles_2cycle": 7561,
+          "added_cycles": 15,
+          "requant_busy_cycles": 16,
+          "requant_net_stall_cycles": 15,
+          "estimated_time_1cycle_us": 108.7394,
+          "estimated_time_2cycle_us": 103.3044,
+          "speedup_2cycle_vs_1cycle": 1.052611,
+          "breakeven_period_ns": 14.3816,
+          "throughput_per_mm2_1cycle_ips": 14144.9845,
+          "throughput_per_mm2_2cycle_ips": 14926.2327
+        },
+        "XP2-tuned": {
+          "retired": 997,
+          "cycles_1cycle": 3418,
+          "cycles_2cycle": 3418,
+          "added_cycles": 0,
+          "requant_busy_cycles": 16,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 49.2541,
+          "estimated_time_2cycle_us": 46.6995,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 31228.2191,
+          "throughput_per_mm2_2cycle_ips": 33018.5036
+        },
+        "XP4-tuned": {
+          "retired": 1010,
+          "cycles_1cycle": 3625,
+          "cycles_2cycle": 3625,
+          "added_cycles": 0,
+          "requant_busy_cycles": 16,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 52.237,
+          "estimated_time_2cycle_us": 49.5277,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 29444.9801,
+          "throughput_per_mm2_2cycle_ips": 31133.0332
+        }
+      }
+    },
+    "large": {
+      "wait-0": {
+        "B1": {
+          "retired": 1204147,
+          "cycles_1cycle": 1867122,
+          "cycles_2cycle": 1867122,
+          "added_cycles": 0,
+          "requant_busy_cycles": 0,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 26905.6014,
+          "estimated_time_2cycle_us": 25510.1145,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 57.1672,
+          "throughput_per_mm2_2cycle_ips": 60.4445
+        },
+        "X1": {
+          "retired": 125471,
+          "cycles_1cycle": 253084,
+          "cycles_2cycle": 253084,
+          "added_cycles": 0,
+          "requant_busy_cycles": 0,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 3646.9911,
+          "estimated_time_2cycle_us": 3457.8361,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 421.7495,
+          "throughput_per_mm2_2cycle_ips": 445.928
+        },
+        "X2": {
+          "retired": 114209,
+          "cycles_1cycle": 225978,
+          "cycles_2cycle": 227002,
+          "added_cycles": 1024,
+          "requant_busy_cycles": 1024,
+          "requant_net_stall_cycles": 1024,
+          "estimated_time_1cycle_us": 3256.3882,
+          "estimated_time_2cycle_us": 3101.4829,
+          "speedup_2cycle_vs_1cycle": 1.049946,
+          "breakeven_period_ns": 14.3452,
+          "throughput_per_mm2_1cycle_ips": 472.3382,
+          "throughput_per_mm2_2cycle_ips": 497.1641
+        },
+        "XP2-tuned": {
+          "retired": 56017,
+          "cycles_1cycle": 102567,
+          "cycles_2cycle": 102567,
+          "added_cycles": 0,
+          "requant_busy_cycles": 1024,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 1478.011,
+          "estimated_time_2cycle_us": 1401.3524,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 1040.6666,
+          "throughput_per_mm2_2cycle_ips": 1100.3271
+        },
+        "XP4-tuned": {
+          "retired": 49960,
+          "cycles_1cycle": 91690,
+          "cycles_2cycle": 91946,
+          "added_cycles": 256,
+          "requant_busy_cycles": 1024,
+          "requant_net_stall_cycles": 256,
+          "estimated_time_1cycle_us": 1321.2712,
+          "estimated_time_2cycle_us": 1256.2398,
+          "speedup_2cycle_vs_1cycle": 1.051767,
+          "breakeven_period_ns": 14.3701,
+          "throughput_per_mm2_1cycle_ips": 1164.1188,
+          "throughput_per_mm2_2cycle_ips": 1227.4296
+        }
+      },
+      "wait-3": {
+        "X1": {
+          "retired": 125471,
+          "cycles_1cycle": 360466,
+          "cycles_2cycle": 360466,
+          "added_cycles": 0,
+          "requant_busy_cycles": 0,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 5194.3872,
+          "estimated_time_2cycle_us": 4924.9749,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 296.1113,
+          "throughput_per_mm2_2cycle_ips": 313.0871
+        },
+        "X2": {
+          "retired": 114209,
+          "cycles_1cycle": 332985,
+          "cycles_2cycle": 334009,
+          "added_cycles": 1024,
+          "requant_busy_cycles": 1024,
+          "requant_net_stall_cycles": 1024,
+          "estimated_time_1cycle_us": 4798.3804,
+          "estimated_time_2cycle_us": 4563.4982,
+          "speedup_2cycle_vs_1cycle": 1.05147,
+          "breakeven_period_ns": 14.366,
+          "throughput_per_mm2_1cycle_ips": 320.5491,
+          "throughput_per_mm2_2cycle_ips": 337.8868
+        },
+        "XP2-tuned": {
+          "retired": 56017,
+          "cycles_1cycle": 166350,
+          "cycles_2cycle": 166350,
+          "added_cycles": 0,
+          "requant_busy_cycles": 1024,
+          "requant_net_stall_cycles": 0,
+          "estimated_time_1cycle_us": 2397.1368,
+          "estimated_time_2cycle_us": 2272.8068,
+          "speedup_2cycle_vs_1cycle": 1.054703,
+          "breakeven_period_ns": 14.4102,
+          "throughput_per_mm2_1cycle_ips": 641.6474,
+          "throughput_per_mm2_2cycle_ips": 678.4325
+        },
+        "XP4-tuned": {
+          "retired": 49960,
+          "cycles_1cycle": 140224,
+          "cycles_2cycle": 140480,
+          "added_cycles": 256,
+          "requant_busy_cycles": 1024,
+          "requant_net_stall_cycles": 256,
+          "estimated_time_1cycle_us": 2020.6559,
+          "estimated_time_2cycle_us": 1919.3501,
+          "speedup_2cycle_vs_1cycle": 1.052781,
+          "breakeven_period_ns": 14.3839,
+          "throughput_per_mm2_1cycle_ips": 761.1967,
+          "throughput_per_mm2_2cycle_ips": 803.3688
+        }
+      }
+    }
+  },
+  "adopted_as_reference": true,
+  "adoption_rationale": "Two-cycle requant8 passed all 189,248 differential vectors, backpressure/abort checks, directed forwarding/trap/squash tests, and all small/large tile outputs. It removed requant8 from the critical path (14.4102 ns -> 13.6628 ns, integer divider endpoint), reduced total mapped area slightly (0.650146 -> 0.648531 mm^2), had zero cycle overhead on XP2-tuned, only +256 net stall cycles out of 1,024 requant8 launches on large XP4-tuned (75% hidden under AHB store stalls), and reduced large XP4-tuned estimated runtime at both wait=0 (1321.27 -> 1256.24 us, -4.92%) and wait=3 (2020.66 -> 1919.35 us, -5.01%) with no small-tile regression."
+}

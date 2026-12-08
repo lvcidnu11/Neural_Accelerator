@@ -1,0 +1,309 @@
+{
+  "date": "2026-12-08",
+  "host": "ws26",
+  "tool": "Synopsys Design Compiler X-2025.06",
+  "cache_assets_manifest_sha256": "b11f924a44e459dd846980a386e43860a93361ab3bce02cc167fba1811843676",
+  "mapped_rtl_revision": "084f2c233bbc55a457d86566d9132abb2f7db010",
+  "target_clock_ns": 2.0,
+  "corner": "SAED32 RVT / SRAM TT, 1.05 V, 25 \u00b0C, top wire-load model",
+  "scope": "Pre-layout mapped standard-cell plus SRAM area and setup timing. External test memory is excluded.",
+  "library_sha256": {
+    "saed32rvt_tt1p05v25c.db": "9ac1079a5f355e690610b0cb27a0e8241a15c9d920eb94eeac0dce7da2b51dd1",
+    "saed32sram_tt1p05v25c.db": "205ca3d2d256932acab336ccc0859a3047972294f284ca145cc35512ce05f8c2"
+  },
+  "cache_geometry": {
+    "capacity_per_cache_bytes": 16384,
+    "ways": 4,
+    "line_bytes": 64
+  },
+  "core_variants": {
+    "none": {
+      "baseline": {
+        "mapped_cell_area_um2": 120670.875703,
+        "sram_macro_area_um2": 0,
+        "sram_macros": 0,
+        "worst_setup_period_estimate_ns": 10.33309,
+        "estimated_clock_mhz": 96.7765,
+        "critical_path_startpoint": "core/mdu.mdu/div.div/wreg/q_reg[32]",
+        "critical_path_endpoint": "core/mdu.mdu/div.div/wreg/q_reg[62]",
+        "worst_setup_slack_ns": -8.33309
+      },
+      "custom": {
+        "mapped_cell_area_um2": 142834.265456,
+        "sram_macro_area_um2": 0,
+        "sram_macros": 0,
+        "worst_setup_period_estimate_ns": 13.4268,
+        "estimated_clock_mhz": 74.4779,
+        "critical_path_startpoint": "core/ieu/c/RdMReg/q_reg[2]",
+        "critical_path_endpoint": "core/ieu/dp/IEUResultMReg/q_reg[4]",
+        "worst_setup_slack_ns": -11.4268
+      }
+    },
+    "icache": {
+      "baseline": {
+        "mapped_cell_area_um2": 632321.08728,
+        "sram_macro_area_um2": 480746.554688,
+        "standard_cell_area_um2": 151574.532592,
+        "sram_macros": 24,
+        "worst_setup_slack_ns": -11.8653,
+        "worst_setup_period_estimate_ns": 13.8653,
+        "register_period_estimate_ns": 13.8653,
+        "estimated_clock_mhz": 72.1225,
+        "critical_path_startpoint": "core/mdu.mdu/div.div/dabsreg/q_reg[55]",
+        "critical_path_endpoint": "core/mdu.mdu/div.div/wreg/q_reg[13]"
+      },
+      "custom": {
+        "mapped_cell_area_um2": 651360.793115,
+        "sram_macro_area_um2": 480746.554688,
+        "standard_cell_area_um2": 170614.238427,
+        "sram_macros": 24,
+        "worst_setup_slack_ns": -14.3262,
+        "worst_setup_period_estimate_ns": 16.3262,
+        "register_period_estimate_ns": 16.3262,
+        "estimated_clock_mhz": 61.2512,
+        "critical_path_startpoint": "core/ieu/c/Rs1EReg/q_reg[0]",
+        "critical_path_endpoint": "core/ieu/dp/IEUResultMReg/q_reg[6]"
+      }
+    },
+    "dcache": {
+      "baseline": {
+        "mapped_cell_area_um2": 1373412.138641,
+        "sram_macro_area_um2": 1222108.523438,
+        "standard_cell_area_um2": 151303.615203,
+        "sram_macros": 264,
+        "worst_setup_slack_ns": -12.6372,
+        "worst_setup_period_estimate_ns": 14.6372,
+        "register_period_estimate_ns": 14.6372,
+        "estimated_clock_mhz": 68.3191,
+        "critical_path_startpoint": "core/mdu.mdu/div.div/wreg/q_reg[10]",
+        "critical_path_endpoint": "core/mdu.mdu/div.div/wreg/q_reg[60]"
+      },
+      "custom": {
+        "mapped_cell_area_um2": 1394420.952217,
+        "sram_macro_area_um2": 1222108.523438,
+        "standard_cell_area_um2": 172312.428779,
+        "sram_macros": 264,
+        "worst_setup_slack_ns": -14.3995,
+        "worst_setup_period_estimate_ns": 16.3995,
+        "register_period_estimate_ns": 16.3995,
+        "estimated_clock_mhz": 60.9775,
+        "critical_path_startpoint": "core/ieu/c/RdMReg/q_reg[3]",
+        "critical_path_endpoint": "core/ieu/dp/IEUResultMReg/q_reg[2]"
+      }
+    },
+    "both": {
+      "baseline": {
+        "mapped_cell_area_um2": 1884956.372144,
+        "sram_macro_area_um2": 1702855.078125,
+        "standard_cell_area_um2": 182101.294019,
+        "sram_macros": 288,
+        "worst_setup_slack_ns": -13.0309,
+        "worst_setup_period_estimate_ns": 15.0309,
+        "register_period_estimate_ns": 15.0309,
+        "estimated_clock_mhz": 66.5296,
+        "critical_path_startpoint": "core/mdu.mdu/div.div/wreg/q_reg[41]",
+        "critical_path_endpoint": "core/mdu.mdu/div.div/wreg/q_reg[62]"
+      },
+      "custom": {
+        "mapped_cell_area_um2": 1906236.103261,
+        "sram_macro_area_um2": 1702855.078125,
+        "standard_cell_area_um2": 203381.025136,
+        "sram_macros": 288,
+        "worst_setup_slack_ns": -15.2001,
+        "worst_setup_period_estimate_ns": 17.2001,
+        "register_period_estimate_ns": 17.2001,
+        "estimated_clock_mhz": 58.1392,
+        "critical_path_startpoint": "core/ieu/c/Rs1EReg/q_reg[4]",
+        "critical_path_endpoint": "core/ieu/dp/IEUResultMReg/q_reg[2]"
+      }
+    }
+  },
+  "small_tile_estimates": {
+    "none": {
+      "0": {
+        "estimated_runtime_us": {
+          "B1": 880.234605,
+          "X1": 157.952875,
+          "X2": 167.928988
+        },
+        "x2_speedup_vs_b1_same_cache": 5.24171
+      },
+      "3": {
+        "estimated_runtime_us": {
+          "B1": 1835.942099,
+          "X1": 322.458029,
+          "X2": 342.866765
+        },
+        "x2_speedup_vs_b1_same_cache": 5.35468
+      }
+    },
+    "icache": {
+      "0": {
+        "estimated_runtime_us": {
+          "B1": 421.518985,
+          "X1": 84.455433,
+          "X2": 79.31268
+        },
+        "x2_speedup_vs_b1_same_cache": 5.31465
+      },
+      "3": {
+        "estimated_runtime_us": {
+          "B1": 599.466246,
+          "X1": 130.397359,
+          "X2": 123.197505
+        },
+        "x2_speedup_vs_b1_same_cache": 4.8659
+      }
+    },
+    "dcache": {
+      "0": {
+        "estimated_runtime_us": {
+          "B1": 1189.418872,
+          "X1": 177.885376,
+          "X2": 190.316198
+        },
+        "x2_speedup_vs_b1_same_cache": 6.2497
+      },
+      "3": {
+        "estimated_runtime_us": {
+          "B1": 2382.643416,
+          "X1": 358.247077,
+          "X2": 383.649903
+        },
+        "x2_speedup_vs_b1_same_cache": 6.21046
+      }
+    },
+    "both": {
+      "0": {
+        "estimated_runtime_us": {
+          "B1": 338.014879,
+          "X1": 67.957595,
+          "X2": 62.986766
+        },
+        "x2_speedup_vs_b1_same_cache": 5.36644
+      },
+      "3": {
+        "estimated_runtime_us": {
+          "B1": 357.134184,
+          "X1": 90.936929,
+          "X2": 84.31489
+        },
+        "x2_speedup_vs_b1_same_cache": 4.23572
+      }
+    }
+  },
+  "large_tile_packed_estimates_us": {
+    "none": {
+      "0": {
+        "X2": 7114.700198,
+        "XP1": 6003.283402,
+        "XP2": 3187.18665,
+        "XP2-tuned": 2683.426541
+      },
+      "3": {
+        "X2": 14400.256427,
+        "XP1": 12124.977752,
+        "XP2": 6914.614025,
+        "XP2-tuned": 5902.515268
+      }
+    },
+    "icache": {
+      "0": {
+        "X2": 3689.362024,
+        "XP1": 3142.630238,
+        "XP2": 1870.051927,
+        "XP2-tuned": 1674.529355
+      },
+      "3": {
+        "X2": 5436.379707,
+        "XP1": 4828.767522,
+        "XP2": 2948.315806,
+        "XP2-tuned": 2715.86337
+      }
+    },
+    "both": {
+      "0": {
+        "X2": 2725.751447,
+        "XP1": 2194.199557,
+        "XP2": 1281.47625,
+        "XP2-tuned": 1099.12079
+      },
+      "3": {
+        "X2": 2882.203557,
+        "XP1": 2343.479225,
+        "XP2": 1432.83713,
+        "XP2-tuned": 1250.206469
+      }
+    }
+  },
+  "small_tile_cycles_sha256": "ffec85b2502249204784499d4ecf8473c8330bd7c92d6322ee869148f17622c3",
+  "large_tile_cycles_sha256": "4b57581ffbd5f545720f04a8655054b779f27d633b494edee2a8c33584bdc284",
+  "report_sha256": {
+    "icache": {
+      "baseline": {
+        "area.rpt": "eabbf086e26741e5e8f93d73e4ec976d59a096426e6253468db56b5625cdfd5d",
+        "clocks.rpt": "cf0527e1c626c569785744e5f6450d10d43dcd3bbdad07cf44fdedbac9ba4d80",
+        "constraints.rpt": "7b4174c03394a59d3f449134d57098145ae9f2ce6cdda556fa314b78557b6a67",
+        "dc.log": "f7fec4d015477f6ec3af5b4d80e19ab7eccede478a450164bc83db303916a81d",
+        "elaboration.rpt": "d18859bef4d44dee04f46cb4a134394cec9674590196567de2f1f6f8365df0d5",
+        "metrics.txt": "352b52d6c9d509ea5072949dc43e7736756392d037376ec937773a7303ed915f",
+        "register_timing.rpt": "b819ad101e82ff3da6869fe44c4366bf189d4201109ed67d4bcd341972237a84",
+        "timing.rpt": "6c63cadab2ac68ecaa56a33dd2296124a25da1addee4a740c2181e5349333734"
+      },
+      "custom": {
+        "area.rpt": "fd4074e63a74e88bb28cc33443ce7cd80b021e07a5c3c6f2b52603a4b3f5eecb",
+        "clocks.rpt": "5228c8637b66239b32217dc7ccde0ddac3fdab6c2892dfa2e994343b8c3c2cd2",
+        "constraints.rpt": "4a9e4f59a772b1ee28f3a8f930f33066721827ed2cb4bc8108b1ceb06aa646e1",
+        "dc.log": "d566d4808ab689387509d2334f285e7ea16748ecd5eebe3b0ed503bc2bc02b1f",
+        "elaboration.rpt": "ef376a9eef8c88fa6036b818d9daeed0abbfd7d9b4479a891c7110b3209cf756",
+        "metrics.txt": "0a70a00a1b5a0433a072c570f1f792c17464b42a6f6cf52c1569cf343875586b",
+        "register_timing.rpt": "341c14b1de751fff49ccdd24cd93cc538c2fa99429f75ce767e80131c27e3895",
+        "timing.rpt": "fc1124feb382b71c144ca99b48ef41430471523796529ba4530830e81a84ddce"
+      }
+    },
+    "dcache": {
+      "baseline": {
+        "area.rpt": "1d4aa9c2d8ffe0a3ca0cbabf98578cf74698d4435bb628c6ed6277f241b219c6",
+        "clocks.rpt": "5b33b09efad5d2324a78bc0af594f869cd0dcd0f68f23b3397d265f49dd9fdf1",
+        "constraints.rpt": "f97a17fa735b82fb26adf5bd0dfc9f937fbd44f32ae79037238fe4f6060641bc",
+        "dc.log": "927a8865d3d6cd65526f010657456909826ce8c33a00224db0a3d263a3c80252",
+        "elaboration.rpt": "b82ed725f76f92939544d002dab777ae71fb682678c57a0a3d4074ed503cf5f2",
+        "metrics.txt": "c3f7a2a89041f0b2c527b8952702abbaefd6ae26eb78baf874cb8c58928331e4",
+        "register_timing.rpt": "df2d2451469ab72d74f1833ccd8b923dffa88c7066c818a20321b89b55ccccd9",
+        "timing.rpt": "eabebd7b941329bae55ddd4d61b1cd1757b4697e112a849614564ae7a8af4192"
+      },
+      "custom": {
+        "area.rpt": "96624b50299cda96c9a858ab60f9bf19f26e53b4f87d7a14872eaa02a60c8b60",
+        "clocks.rpt": "5b38fc20e9c6014ff500b6c697f75f49b29653537bc82db218040246169ba442",
+        "constraints.rpt": "3423c9ace667e63c92038944621f809f8e51880378b8e473a59397a011fbfaad",
+        "dc.log": "6e1691ec53dad9a9b10fe44000a484de847c676e6ec7349020fc3d3fb36cf1fd",
+        "elaboration.rpt": "b8d0fdde786b367c426315fdf6fd611e09ceda3c49567b707645050e6596ac93",
+        "metrics.txt": "db3cfc46059cef00d9adab0d14a77513b80265e9878b924b74ce55bbf871952b",
+        "register_timing.rpt": "5abca5957cb9373dc59c243d18d899d8b6c5fa70bb6f52826c5bd486749a965f",
+        "timing.rpt": "8cf088cbd19ae062059f8f6c8c180b81a76ed93b396f4af2853c1c8a048e5263"
+      }
+    },
+    "both": {
+      "baseline": {
+        "area.rpt": "48c56445fb7f0dcb24ebfc3388b34cebb0584e45be89678b3066fc1c166900d3",
+        "clocks.rpt": "4227cd5215bce9d0ef8281bb392ad1454e31828960fb4785b9f78e8ba13e848e",
+        "constraints.rpt": "e926371e9b7438bebef377e26e14f90aafe3948023352f20efe1e892ad635341",
+        "dc.log": "4626cbc62d3052560867eff5b480e4ad6c4cd96fcb1cda14b8f8faa283a40536",
+        "elaboration.rpt": "3b2eca0fd542bacb06330cc49776856dd63c59128820c2e07106b5ebf4e3d3d0",
+        "metrics.txt": "35a2d1513372036ee13f0a35d857714c3bdb393101a1ce23e6cb0e934a603467",
+        "register_timing.rpt": "7cfe838d14ec4c23e28e0789cf6076e9f64f6b535724fe69ce719f7a3dda8ae9",
+        "timing.rpt": "34882e2eb3f5f2f0a47bd8088a1bee6dee08101542bb18d20ba2c3922b5c109a"
+      },
+      "custom": {
+        "area.rpt": "9be27f4426b6f129cd05ba328a446c9a3709af1972e49bf6b7c25091d1c0f137",
+        "clocks.rpt": "7376d08e79577c5f657ca03414cf144ee7a8bb932bf41753c4c32601f4459327",
+        "constraints.rpt": "9e260ac9ee843f877c2115f080b0f945d5eaf02e67810d5ee68a8c3ef9aa82d0",
+        "dc.log": "d8d9f070ea40a344c3b97b62ba2890bf5c73e0a0db60f3e4a6859f211e4efb04",
+        "elaboration.rpt": "550fe1ed8efde0a7c05abd6dbbbd44b1071d13bc7de2f47be69a604f80b46d9d",
+        "metrics.txt": "27350e73f6efdffe8a2c0a3b4cce01f34208b5302c3a6e0d6e6d21aee93eeb86",
+        "register_timing.rpt": "4a8904cdd5d401bfa1108b1efcbe7d357b68cfdfdfedef0043f70023d3030efc",
+        "timing.rpt": "5fe08aca66bbf8f9a855183cfd3755000756641e0294a5ba4bfb7c5ede31aef9"
+      }
+    }
+  }
+}

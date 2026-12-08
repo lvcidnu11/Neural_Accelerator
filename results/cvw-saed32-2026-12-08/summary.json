@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-08",
+  "host": "ws26",
+  "tool": "Synopsys Design Compiler X-2025.06",
+  "cvw_revision": "084f2c233bbc55a457d86566d9132abb2f7db010",
+  "input_manifest_sha256": "c139b899cb95b0eb1f397f60795e454532a4f8e03cafd53c6cadb40c81e00c45",
+  "library": "saed32rvt_tt1p05v25c",
+  "library_db_sha256": "9ac1079a5f355e690610b0cb27a0e8241a15c9d920eb94eeac0dce7da2b51dd1",
+  "constraints": {
+    "target_clock_period_ns": 2.0,
+    "wire_load_mode": "top"
+  },
+  "scope": "Pre-layout mapped cell area and timing for the cacheless RV64IMC core and its AHB interface. The FC tile uses a 64 KiB external testbench memory that is outside the synthesis boundary.",
+  "core_variants": {
+    "baseline": {
+      "mapped_cell_area_um2": 120670.875703,
+      "worst_setup_slack_ns": -8.33309,
+      "estimated_clock_period_ns": 10.33309,
+      "estimated_clock_mhz": 96.7765,
+      "critical_unit": "integer divider",
+      "critical_path_startpoint": "core/mdu.mdu/div.div/wreg/q_reg[32]",
+      "critical_path_endpoint": "core/mdu.mdu/div.div/wreg/q_reg[62]"
+    },
+    "custom": {
+      "mapped_cell_area_um2": 142834.265456,
+      "worst_setup_slack_ns": -11.4268,
+      "estimated_clock_period_ns": 13.4268,
+      "estimated_clock_mhz": 74.4779,
+      "critical_unit": "requant8",
+      "critical_path_startpoint": "core/ieu/c/RdMReg/q_reg[2]",
+      "critical_path_endpoint": "core/ieu/dp/IEUResultMReg/q_reg[4]"
+    }
+  },
+  "custom_area_overhead_percent": 18.3668,
+  "tile": {
+    "M": 2,
+    "K": 192,
+    "N": 8,
+    "workloads": {
+      "B1": {
+        "hardware": "baseline",
+        "cycles": 85186,
+        "retired_instructions": 19326,
+        "estimated_runtime_us": 880.234605,
+        "estimated_speedup_vs_b1": 1.0,
+        "vcs_log_sha256": "74c2043f92a88d3f56fe82778563283215ccc636fd896961d0dc23486ea3a9fc"
+      },
+      "X1": {
+        "hardware": "custom",
+        "cycles": 11764,
+        "retired_instructions": 2505,
+        "estimated_runtime_us": 157.952875,
+        "estimated_speedup_vs_b1": 5.57277,
+        "vcs_log_sha256": "7f0d9d0206b810d69a45e6daf656a9844c375c160362e4f6438ef1ab90cffb9e"
+      },
+      "X2": {
+        "hardware": "custom",
+        "cycles": 12507,
+        "retired_instructions": 2369,
+        "estimated_runtime_us": 167.928988,
+        "estimated_speedup_vs_b1": 5.24171,
+        "vcs_log_sha256": "c4daad15f50017428fdd3d2975b95ce064c800659aaf9d4eb6159531b704f856"
+      }
+    }
+  },
+  "report_sha256": {
+    "baseline": {
+      "area.rpt": "36e433335f73490f108a4dc4c30b755a33894e6432aaa4c4ca448c27b6974800",
+      "clocks.rpt": "5f296d100aa0a418fd9357de83f889f221cdf8abeb860d40fe17e18b90f72337",
+      "constraints.rpt": "aba8a89634b3949c5683dc720e0888220a7770b0dbf670e9f9f04f8a2fd0fec1",
+      "dc.log": "28a7e2d68797c59aa77611b81fb8b75f25a8acdd36997a17a399ee1ec5524d20",
+      "elaboration.rpt": "228a3b71b4a24951e1a7efaf19236c221ad9f9ed71a2aa4e50943174e3cf44b1",
+      "metrics.txt": "64de738db9bdef8c0e3b8dc5fde99a6a04b0c26dc7e4840cd83547565685d8d4",
+      "register_timing.rpt": "b5a02a6f85a54ff2a3ac91369048d2fc98fcdbef9ac0cb2f77a9c27c84601fea",
+      "timing.rpt": "f33fd465745f7eb4b5bd50a34946c4764b9f49d8ed5384a590f4fa83715ec885"
+    },
+    "custom": {
+      "area.rpt": "689803eb5376e6c1d73fd9f68eba504e18d89054599e73e6ded5043a7af0d6ff",
+      "clocks.rpt": "453a1707c9c00ef569c90a4be90d834904ef9cde2e1b8a34f52b31cd82e7e8c8",
+      "constraints.rpt": "e5b8a66abed97b40bb653e0422508b86ca92f9877bcf01ed7579edc8f835f773",
+      "dc.log": "90e377cc0426ca801959b79751be2f1c75eac171da7191004d944b9ee99269a8",
+      "elaboration.rpt": "d230c13a351bc4bebe2df06efda5632362c0a0baf62259efab8879d467d22f62",
+      "metrics.txt": "d7c62a2c6889b0445f97cd71f7691522eb981cc160e8293fc5fafbf840007c92",
+      "register_timing.rpt": "0ceb0965724e456a625b785aa70b58ce2e3a56273d082a372930097b7146ab44",
+      "timing.rpt": "fc695946fd82ce8c9912eb7414a1c80976d27f025e713bc5b21c98c9e02da1d3"
+    }
+  }
+}

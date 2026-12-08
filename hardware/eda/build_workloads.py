@@ -311,6 +311,14 @@ def build_tile(tile_dir: Path, tile_name: str, compiler: Path):
                         "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64im_zicsr_zbkb"],
         "XP4-zbkb-nc": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
                         "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64im_zicsr_zbkb"],
+        # P9: hand-scheduled R=4 microkernel over interleaved activations
+        # (gen_microkernel.py); rest of the program stays compressed.
+        "XP4-mk": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
+                   "-DPROJECT_PACKED_SW_EPILOGUE", "-DPROJECT_PACKED_INTERLEAVE=768",
+                   "-DPROJECT_PACKED_ASM_R4", "-march=rv64imc_zicsr_zbkb"],
+        # Interleaving alone (C MAC loop), to separate the two effects.
+        "XP4-il": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
+                   "-DPROJECT_PACKED_SW_EPILOGUE", "-DPROJECT_PACKED_INTERLEAVE=768", "-march=rv64im_zicsr_zbkb"],
     }
     packed_results = {}
     for variant, flags in packed_variants.items():

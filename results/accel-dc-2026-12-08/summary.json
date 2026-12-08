@@ -1,0 +1,76 @@
+{
+  "experiment": "Matched 8x8 INT8 MAC-array compute cores: output-stationary systolic vs broadcast (tpu_tile datapath)",
+  "date": "2026-12-08",
+  "branch": "rtl-systolic-array",
+  "scope": "Compute core only, inputs registered once. Excludes operand buffers, descriptor/control FSM, memory interface and CPU integration.",
+  "tool": {
+    "synthesis": "Design Compiler X-2025.06 (dc_shell-xg-t -64bit) on ws26",
+    "library": "/usr/cadtool/ee6455/SAED32_EDK/lib/stdcell_rvt/db_nldm/saed32rvt_tt1p05v25c.db",
+    "corner": "SAED32 RVT TT 1.05 V 25 C",
+    "constraints": "2.0 ns target, zero I/O delay, DFFX1_RVT drive and load, top wire-load mode, compile_ultra -no_autoungroup (same as hardware/eda/synth.tcl)",
+    "period_estimate": "target period minus register-to-register worst setup slack; pre-layout wire-load estimate",
+    "simulation": "Verilator 5.050 and Icarus Verilog, 200 random tiles per run, 8x8 and 4x8"
+  },
+  "results": {
+    "systolic_8x8": {
+      "mapped_cell_area_um2": 119366.608997,
+      "combinational_area_um2": 80785.007112,
+      "buf_inv_area_um2": 7107.391189,
+      "noncombinational_area_um2": 38581.601885,
+      "registers": 5824,
+      "register_setup_slack_ns": -4.40411,
+      "register_period_estimate_ns": 6.40411,
+      "startpoint": "g_systolic.u_array/g_r[4].g_c[5].u_pe/b_out_reg[1]/CLK",
+      "endpoint": "g_systolic.u_array/g_r[5].g_c[5].u_pe/acc_reg[31]/D",
+      "yosys_generic_cells": 62108,
+      "yosys_generic_flops": 5761,
+      "simulation": "PASS (Verilator, Icarus; 8x8 and 4x8)"
+    },
+    "broadcast_8x8": {
+      "mapped_cell_area_um2": 142334.619177,
+      "combinational_area_um2": 114342.181534,
+      "buf_inv_area_um2": 10205.914832,
+      "noncombinational_area_um2": 27992.437643,
+      "registers": 4228,
+      "register_setup_slack_ns": -4.63597,
+      "register_period_estimate_ns": 6.63597,
+      "startpoint": "f_q_reg/CLK",
+      "endpoint": "g_broadcast.u_array/result_reg[1145]/D",
+      "yosys_generic_cells": 60282,
+      "yosys_generic_flops": 4228,
+      "simulation": "PASS (Verilator, Icarus; 8x8 and 4x8)"
+    }
+  },
+  "derived": {
+    "systolic_area_vs_broadcast": -0.1614,
+    "systolic_period_vs_broadcast": -0.0349,
+    "x2_reference_core": {
+      "source": "results/requant-2cycle-2026-12-08/summary.json (16 KiB I-cache, two-cycle requant8)",
+      "mapped_cell_area_um2": 648531,
+      "period_estimate_ns": 13.6628
+    },
+    "systolic_area_fraction_of_x2_core": 0.1841,
+    "broadcast_area_fraction_of_x2_core": 0.2195,
+    "systolic_period_fraction_of_x2_period": 0.4687,
+    "peak_macs_per_cycle": 64
+  },
+  "notes": [
+    "Dynamic power in power.rpt uses default switching activity and is not reported as a result.",
+    "Both cores have equal peak throughput; systolic adds ROWS+COLS-2 cycles of fill latency per tile, hidden when tiles stream back to back."
+  ],
+  "sha256": {
+    "rtl/broadcast_array.sv": "44b95f12dbd8d79ff74dab1315ba61cf39e3440c3fa5059b5741709b8c825c8c",
+    "rtl/delay_line.sv": "b0f37415d318bb9d7c2d3725ffeb49fb6f01a5c1983a8f87e2391cc1a5aa12f6",
+    "rtl/mac_array_top.sv": "504eae1f6d91791c79b575a207fd5d3af38b31255f27d1ab77215fefe1994c48",
+    "rtl/systolic_array.sv": "3f23ee15de9fcc036e24ea10b26b579a26276788600b900014451938db4edbbf",
+    "rtl/systolic_pe.sv": "a31fb18e0083a393ecb23f02a48c4082e55972e477199f7f1afcb6887803815f",
+    "synth/dc.tcl": "c9f163c1860d2556da12aba7f3cec41665375dd67320ab3213224ddf118631fa",
+    "reports/systolic/metrics.txt": "d043a95b31bb2e03590eb3b3393967fda69f8f9d6218e3e3e82640256ce06279",
+    "reports/systolic/area.rpt": "2e9a360d8f7d2e22c2193032ab7ed718589a5974667f18c3ee422ba050474e5b",
+    "reports/systolic/register_timing.rpt": "e9c75c54e68a0cb190a10aa3cd50081d47c1b276889753eea1a8c298dd7c6c89",
+    "reports/broadcast/metrics.txt": "3cd08f059730ed25296b18cb61540f39192fe88e7244d74c4e4bcea6dd4aeb34",
+    "reports/broadcast/area.rpt": "4b3b9b576cc9379aa194e58fe743de5e0271f59cbe9c1840ce580758f31eec64",
+    "reports/broadcast/register_timing.rpt": "3bf126ddee60bc367b14aea05e574debebbaf5c885a64c8db34a073332358718"
+  },
+  "raw_reports": "hardware/accel/build/dc-evidence/ (ignored); staged on ws26 under ~/Neural_Accelerator/accel-dc-2026-12-08"
+}

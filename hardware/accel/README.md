@@ -9,18 +9,43 @@ from CV-Wally and is meant to replace the compute core of the broadcast
 
 | Item | State |
 |---|---|
-| `rtl/systolic_pe.sv`: output-stationary INT8×INT8→INT32 PE | done |
-| `rtl/systolic_array.sv`: parameterized ROWS×COLS array with built-in input skew | done |
-| `tb/tb_systolic_array.sv`: self-checking random streaming bench | passes on Verilator 5.050 and Icarus, 8×8 and 4×8 |
+| `rtl/systolic_pe.sv`, `rtl/systolic_array.sv`: output-stationary INT8×INT8→INT32 array with built-in input skew | done |
+| `rtl/broadcast_array.sv`: the `tpu_tile` compute core, isolated behind the same interface | done |
+| `rtl/mac_array_top.sv`: registered-input top, `ARCH` 0 = systolic, 1 = broadcast | done |
+| `tb/tb_mac_array.sv`: one self-checking random streaming bench for both architectures | passes on Verilator 5.050 and Icarus, 8×8 and 4×8 |
 | Mutation check (PE ignores `first`) | caught by the bench, 12,800 mismatches |
-| Yosys generic synthesis, 4×4 | 11,042 generic cells, 1,358 flip-flops. This is an area proxy only, not SAED32. |
-| SAED32 DC synthesis, tile controller, CVW integration | not started |
+| Yosys proxy at 8×8 | see [matched comparison](#matched-8x8-comparison) |
+| SAED32 DC synthesis at 8×8 | see [matched comparison](#matched-8x8-comparison) |
+| Tile controller, CVW integration | not started |
 
 ```sh
-sh hardware/accel/run.sh all              # lint + Verilator + Icarus (8x8)
+sh hardware/accel/run.sh all              # lint + Verilator + Icarus, both architectures
 ROWS=4 COLS=8 sh hardware/accel/run.sh sim
-sh hardware/accel/run.sh synth            # Yosys 4x4; ROWS_SYN/COLS_SYN to change
+sh hardware/accel/run.sh synth            # Yosys proxy, both architectures
+sh hardware/accel/run.sh dc               # on ws26, after the 08-synthesis setup
 ```
+
+## Context: the X2 reference this must beat
+
+The [development log](../../docs/development-log.md) adopts the compact X2
+reference. It has a 16 KiB I-cache and no D-cache, runs the four-row packed
+`qmac8` kernel, and uses two-cycle `requant8`. In SAED32 TT synthesis it maps
+to **0.648531 mm²** at a **13.6628 ns** estimated period. Its critical path is
+the integer divider, not NN logic. On that core, the `16×192×64` tile takes
+**91,946 cycles** with zero added AHB wait and **140,480 cycles** with three.
+`LSUStallM` accounts for 35% and 57% of those cycles, respectively.
+
+That sets three requirements for any accelerator on this branch:
+
+1. Its register-to-register path must stay well under 13.66 ns, or it slows
+   every workload on the core.
+2. Its area must be reported next to 0.6485 mm². Throughput per mm² is the
+   metric the log uses to rank the D-cache options.
+3. It must be evaluated on the same AHB, I-cache-only memory system. The
+   broadcast TPU's 37,070-cycle result came from a DTIM core with a
+   different memory system, so it is not directly comparable to 91,946. The
+   operand path will look like the log's P3 weight stream buffer or
+   `SRAM1RW64x128` scratchpad, not the byte-write D-cache.
 
 ## Why work on the memory side first
 
@@ -40,6 +65,44 @@ still the right compute core: it removes the 8-way operand broadcast, so
 every wire is local to neighbouring PEs. That matters for Fmax at 8×8 and
 becomes essential at 16×16 and beyond. With a deeper operand pipeline, it
 can then use a higher clock.
+
+## Matched 8×8 comparison
+
+Both cores sit behind `mac_array_top`, which registers the inputs once. Each
+was mapped with Design Compiler X-2025.06 on `ws26`, using SAED32 RVT TT
+(1.05 V, 25 °C), a 2.0 ns target, and top wire-load mode. Constraints match
+`hardware/eda/synth.tcl`. The estimated period is the target minus the
+register-to-register worst slack. Both arrays have a peak of 64 MACs per
+cycle, and both pass the same bench in both simulators.
+
+| 8×8 compute core | Mapped cell area (µm²) | Combinational / sequential (µm²) | Registers | Estimated period | Share of X2 core area | Share of X2 period |
+|---|---:|---:|---:|---:|---:|---:|
+| Systolic, output stationary | **119,367** | 80,785 / 38,582 | 5,824 | **6.404 ns** | 18.4% | 46.9% |
+| Broadcast (`tpu_tile` datapath) | 142,335 | 114,342 / 27,992 | 4,228 | 6.636 ns | 21.9% | 48.6% |
+
+- The systolic core is **16.1% smaller** and has a **3.5% shorter period**.
+  It uses 1,596 more registers for the operand pipeline, but its
+  combinational area is 29% lower.
+- The broadcast critical path starts at the shared `first`-tag register,
+  which fans out to the accumulator select of all 64 MACs. The systolic
+  critical path stays inside one PE: neighbour `b` register → 8×8 multiply →
+  32-bit accumulate.
+- Neither core limits the X2 core clock. Both finish in under half of the
+  13.66 ns divider-bound period. Integrating either one does not need a
+  pipelined multiplier.
+- At 8×8 the systolic advantage is modest. Broadcast fan-out grows with
+  array size, so the gap should widen at 16×16, but that has not been
+  measured.
+- **This is only the MAC array.** Operand storage is not included. The
+  existing `tpu_tile` engine buffers two 8×1024-byte operand arrays in
+  generic flops. For scale, the X2 core's 16 KiB I-cache data store alone
+  uses 16 `SRAM1RW64x128` macros. Operand storage, not MACs, will dominate
+  the engine's area, so buffer sizing is the next design decision.
+
+Machine-readable metrics and report hashes:
+[`results/accel-dc-2026-12-08/summary.json`](../../results/accel-dc-2026-12-08/summary.json).
+Raw reports are in the ignored `build/dc-evidence/` directory. Dynamic power
+was reported only with default switching activity, so it is not quoted.
 
 ## Dataflow choice
 
@@ -71,25 +134,35 @@ has `K ≥ 192`. Phase 2 replaces this with a shift-out drain.
 
 ## Roadmap
 
-1. **Characterize the array alone.** Run DC with SAED32 RVT TT at the same
-   2.0 ns setup as `hardware/eda/synth.tcl`. Compare the systolic and
-   broadcast datapaths at 8×8 on area, critical path, and estimated Fmax.
-   Generate golden vectors from the `tile.h` reference so the RTL is checked
-   against the same oracle as Spike.
-2. **Tile controller.** Build banked operand buffers so each 64-bit DTIM
-   beat takes one clock instead of two, and pipeline requests. Double-buffer
-   so loading tile *n+1* overlaps compute of tile *n*. Use a column
-   shift-out drain to the INT32 store path. Keep the `xtpu` ABI and fault
-   rules so all 21 complete-core TPU tests on `cvw-tpu-experiment` can be
-   reused unchanged.
+The course rubric (§7–§8 of `rv64imc_quantized_nn_term_project.md`) rewards a
+measured progression: bottleneck → extension → performance per area. It
+explicitly says the goal is not just the fastest accelerator. The X2 log
+names data-bus stalls as the next bottleneck. The roadmap therefore treats
+the array's operand store as a **software-managed scratchpad**, a ★★★ rubric
+item. That scratchpad is evaluated against the measured 8 KiB D-cache, not
+as an add-on to the array.
+
+1. ~~**Characterize the array alone.**~~ Done on 2026-12-08; see the matched
+   comparison above. Still open: golden vectors from the `tile.h` reference,
+   so the RTL is checked against the same oracle as Spike.
+2. **Scratchpad and tile controller on the X2 memory system.** Use
+   word-wide `SRAM1RW64x128` banks, the same cheap macro as the I-cache, not
+   the byte-write macros that make the D-cache cost 0.611 mm² per way.
+   Size them for streamed K chunks with double buffering rather than the
+   full 8×1024-byte operands. Fill them from the AHB, I-cache-only core so
+   results compare directly with the 91,946-cycle `XP4-tuned` reference.
+   Add a column shift-out drain to the store path. Keep the `xtpu`
+   descriptor ABI and fault rules, so the 21 complete-core TPU tests on
+   `cvw-tpu-experiment` can be ported.
 3. **Reuse across commands.** Keep a persistent `W` buffer across row tiles
    that share weights (this is where weight stationary may pay off). Then
    add a fused requant epilogue that writes INT8 directly. That removes the
    INT32 store traffic and the CPU `requant8` loop, which the Spike profile
    shows still runs on the CPU.
-4. **Evaluate.** Measure cycles × mapped period and area against the qmac8
-   core and the broadcast TPU, on the same three shapes and wait-state
-   settings. Report performance per area, not just speedup.
+4. **Evaluate.** Compare against the X2 I-cache-only reference (0.6485 mm²,
+   13.66 ns) and the 8 KiB D-cache point (1.282 mm²). Use the same small and
+   large tiles at zero and three wait cycles, and report cycles × mapped
+   period, area, and throughput per mm².
 
 ### Vector unit alternative
 

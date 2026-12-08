@@ -26,8 +26,12 @@ module systolic_pe #(
 );
   logic signed [SW-1:0] acc;
   logic signed [SW-1:0] sum;
+  logic signed [2*AW-1:0] prod;
 
-  assign sum = (first_in ? SW'(0) : acc) + SW'(a_in * b_in);
+  // Self-determined 16-bit product, then sign-extended: keeps the multiplier
+  // AWxAW instead of letting the SW-bit context widen its operands.
+  assign prod = a_in * b_in;
+  assign sum = (first_in ? SW'(0) : acc) + SW'(prod);
 
   always_ff @(posedge clk) begin
     if (reset) begin

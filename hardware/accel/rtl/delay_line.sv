@@ -12,11 +12,13 @@ module delay_line #(
     logic unused_clk;
     assign unused_clk = clk;
   end else begin : g_regs
-    logic [W-1:0] stage [DEPTH];
+    // Sized to at least 1: DC elaborates [0:-1] even in the unused branch.
+    localparam int N = (DEPTH > 0) ? DEPTH : 1;
+    logic [W-1:0] stage [N];
     always_ff @(posedge clk) begin
       stage[0] <= d;
       for (int i = 1; i < DEPTH; i++) stage[i] <= stage[i-1];
     end
-    assign q = stage[DEPTH-1];
+    assign q = stage[N-1];
   end
 endmodule

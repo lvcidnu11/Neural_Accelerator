@@ -1,7 +1,8 @@
 // Self-checking testbench: random INT8 tiles streamed back to back, with and
 // without bubbles, plus an all -128 extremes tile. The expected result is
 // computed in the bench from the same driven operands.
-module tb_systolic_array;
+module tb_mac_array;
+  parameter int ARCH = 0;  // 0 systolic, 1 broadcast
   parameter int ROWS = 8;
   parameter int COLS = 8;
   parameter int NTILES = 200;
@@ -18,7 +19,7 @@ module tb_systolic_array;
   logic [ROWS*COLS*SW-1:0] result;
   logic done;
 
-  systolic_array #(.ROWS(ROWS), .COLS(COLS), .AW(AW), .SW(SW)) dut (.*);
+  mac_array_top #(.ARCH(ARCH), .ROWS(ROWS), .COLS(COLS), .AW(AW), .SW(SW)) dut (.*);
 
   int exp_mem [NTILES*ROWS*COLS];
   int tiles_driven = 0, tiles_checked = 0, errors = 0;
@@ -81,8 +82,8 @@ module tb_systolic_array;
   initial begin
     wait (tiles_checked == NTILES);
     @(negedge clk);
-    $display("systolic_array %0dx%0d: %0d tiles checked, %0d errors, %0d cycles, %0d valid input cycles",
-             ROWS, COLS, tiles_checked, errors, cycles, busy_cycles);
+    $display("%0s %0dx%0d: %0d tiles checked, %0d errors, %0d cycles, %0d valid input cycles",
+             ARCH == 0 ? "systolic" : "broadcast", ROWS, COLS, tiles_checked, errors, cycles, busy_cycles);
     if (errors == 0) $display("PASS"); else $display("FAIL");
     $finish;
   end

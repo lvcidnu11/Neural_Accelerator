@@ -19,6 +19,14 @@ extern "C" volatile unsigned custom_calls;
 #ifdef USE_FUSION
 extern "C" const int8_t* prepared_gelu_lut;
 #endif
+#ifdef USE_PACKED_WEIGHTS
+#ifndef PROJECT_PACKED_ROWS
+#define PROJECT_PACKED_ROWS 2
+#endif
+// Prepare-time layout transform (equivalent to offline packing); outside Invoke.
+static const uint64_t* packed_weights=nullptr;
+static const uint64_t* packed_params=nullptr;
+#endif
 
 static TfLiteStatus Prepare(TfLiteContext* context, TfLiteNode* node) {
 #ifdef USE_FUSION
@@ -38,6 +46,26 @@ static TfLiteStatus Prepare(TfLiteContext* context, TfLiteNode* node) {
   auto status = upstream.prepare(context, node);
   if (status == kTfLiteOk)
     prepared_fc = static_cast<tflite::micro::OpDataFullyConnected*>(node->user_data);
+#ifdef USE_PACKED_WEIGHTS
+  packed_weights=packed_params=nullptr;
+  if (status == kTfLiteOk && prepared_fc->is_per_channel) {
+    auto* micro=tflite::GetMicroContext(context);
+    auto* w=micro->AllocateTempInputTensor(node,tflite::kFullyConnectedWeightsTensor);
+    if (w && w->type==kTfLiteInt8 && w->dims->size==2 &&
+        project::packable(w->dims->data[1],w->dims->data[0])) {
+      const int k=w->dims->data[1],n=w->dims->data[0];
+      auto* pw=static_cast<uint64_t*>(context->AllocatePersistentBuffer(context,size_t(n)*k));
+      auto* pp=static_cast<uint64_t*>(context->AllocatePersistentBuffer(context,size_t(n)*8));
+      if (pw && pp) {
+        project::pack_weights4(w->data.int8,pw,k,n);
+        for (int c=0;c<n;++c) pp[c]=project::pack_requant(
+            prepared_fc->per_channel_output_multiplier[c],prepared_fc->per_channel_output_shift[c]);
+        packed_weights=pw; packed_params=pp;
+      }
+    }
+    if (w) micro->DeallocateTempTfLiteTensor(w);
+  }
+#endif
   return status;
 }
 
@@ -76,6 +104,12 @@ static TfLiteStatus Eval(TfLiteContext* context, TfLiteNode* node) {
       const int8_t* lut=nullptr;
 #ifdef USE_FUSION
       lut=prepared_gelu_lut;
+#endif
+#ifdef USE_PACKED_WEIGHTS
+      if (packed_weights && (reinterpret_cast<uintptr_t>(inputs)&7)==0)
+        project::linear_packed<PROJECT_PACKED_ROWS>(inputs,packed_weights,biases,packed_params,
+            outputs,rows,k,n,lut);
+      else
 #endif
       project::linear<PROJECT_BLOCK>(inputs,weights,biases,data.per_channel_output_multiplier,
           data.per_channel_output_shift,outputs,rows,k,n,lut);

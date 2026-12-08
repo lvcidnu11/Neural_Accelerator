@@ -24,6 +24,9 @@ def main():
     parser.add_argument('--project-kernel',action='store_true')
     parser.add_argument('--block',type=int,choices=[1,2,4],default=1)
     parser.add_argument('--fused',action='store_true')
+    parser.add_argument('--packed-rows',type=int,choices=[0,1,2,3,4],default=0)
+    parser.add_argument('--packed-lean',action='store_true')
+    parser.add_argument('--packed-unroll',action='store_true')
     a=parser.parse_args()
     if a.fused: a.gelu=True
     if a.block>1 or a.fused: a.custom=True
@@ -32,6 +35,7 @@ def main():
     variant='qmac-only' if a.qmac_only else ('custom' if a.custom else 'baseline')
     if a.project_kernel: variant+='-kernel'
     if a.block>1: variant+=f'-b{a.block}'
+    if a.packed_rows: a.custom=True; variant+=f'-packed-r{a.packed_rows}'+('-lean' if a.packed_lean else '')+('-unroll' if a.packed_unroll else '')
     out=ROOT/'build'/shape/('riscv-'+variant)
     elf=out/'program.elf'
     symbols={}

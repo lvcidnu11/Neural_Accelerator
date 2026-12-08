@@ -8,16 +8,23 @@ from pathlib import Path
 import re
 import subprocess
 ROOT=Path(__file__).resolve().parent
+T_ROWS=197
 B=ROOT/'build';OUT=B/'riscv';ELF=OUT/'program.elf'
 
 def main():
     global OUT,ELF
     parser=argparse.ArgumentParser();parser.add_argument('--tpu',action='store_true')
     parser.add_argument('--scalar-baseline',action='store_true')
-    parser.add_argument('--inline-linear',action='store_true');parser.add_argument('--hoist-tpu',action='store_true');a=parser.parse_args()
+    parser.add_argument('--inline-linear',action='store_true');parser.add_argument('--hoist-tpu',action='store_true')
+    parser.add_argument('--packed',action='store_true');parser.add_argument('--packed-tuned',action='store_true')
+    parser.add_argument('--packed-rows',type=int,choices=[2,3,4],default=2)
+    parser.add_argument('--packed-wide',action='store_true');a=parser.parse_args()
     if a.scalar_baseline and a.tpu: parser.error('--scalar-baseline and --tpu are mutually exclusive')
     if a.hoist_tpu and not a.tpu: parser.error('--hoist-tpu requires --tpu')
+    if a.packed_rows != 2 and not a.packed: parser.error('--packed-rows requires --packed')
     suffix=('-inline' if a.inline_linear else '')+('-hoist' if a.hoist_tpu else '')
+    suffix+=('-packed' if a.packed else '')+('-tuned' if a.packed_tuned else '')+('-wide' if a.packed_wide else '')
+    if a.packed_rows != 2: suffix+=f'-r{a.packed_rows}'
     OUT=B/('riscv'+('-scalar' if a.scalar_baseline else ('-tpu' if a.tpu else ''))+suffix);ELF=OUT/'program.elf'
 
     symbols={p[2]:int(p[0],16) for line in subprocess.check_output(['riscv64-elf-nm',str(ELF)],text=True).splitlines() if len(p:=line.split())==3}
@@ -41,7 +48,7 @@ def main():
     state={key:v&0xffffffff for key,v in zip(fields,values[3:])}
     assert values[2]==0 and state['nodes_checked']==14 and state['blocks_checked']==12 and state['outputs_checked']==1000,state
     assert state['failure_stage']==0 and state['failed_node']==0,state
-    ref=json.loads((B/'reference.json').read_text());assert state['top1']==ref['quantized_top1']
+    ref=json.loads(((B/'packed' if a.packed else B)/'reference.json').read_text());assert state['top1']==ref['quantized_top1']
     print('PASS: Spike full inference correctness',state,flush=True)
     def histogram(name,count):
         log=run(name,base+['-g',f'--instructions={count-1}',str(ELF)])
@@ -77,13 +84,16 @@ def main():
         mix[category]+=n;mnemonics[m]+=n
     # 1,253,683,200 mathematical MACs, plus AV padding 197->200;
     # each QK output-channel tail (197 % 4) uses the scalar fallback.
-    assert mix['qmac8']==(0 if a.tpu or a.scalar_baseline else 156823872),dict(mix)
-    assert mix['requant8']==(0 if a.scalar_baseline else 5974636),dict(mix)
+    # Packed variant pads Q.K^T output channels 197->200 (3 extra channels per
+    # row, head and block): +32 qmac8 and +3 requant8 per row vs the B=4 tail.
+    extra_qmac=32*T_ROWS*36 if a.packed else 0;extra_requant=3*T_ROWS*36 if a.packed else 0
+    assert mix['qmac8']==(0 if a.tpu or a.scalar_baseline else 156823872+extra_qmac),dict(mix)
+    assert mix['requant8']==(0 if a.scalar_baseline else 5974636+extra_requant),dict(mix)
     size=subprocess.check_output(['riscv64-elf-size','-A',str(ELF)],text=True);(OUT/'size.txt').write_text(size)
     report=dict(scope='Complete DeiT-Tiny inference, one synthetic input; includes per-node stage-hash checks',
         isa='RV64IMC scalar' if a.scalar_baseline else 'RV64IMC + project qmac8/requant8',retired_instructions=retired,mix=dict(mix),mnemonics=dict(mnemonics.most_common()),
         correctness=state,model_sha256=ref['model_sha256'],elf_sha256=hashlib.sha256(ELF.read_bytes()).hexdigest(),
-        mathematical_macs=1253683200,padded_macs=1255044864,
+        mathematical_macs=1253683200,padded_macs=1255044864+(T_ROWS*3*64*36 if a.packed else 0),
         limitations=ref['limitations']+['No hardware cycles or hardware speedup measured','Measured ROI includes all 14 output stage-hash checks'])
     if a.tpu:
         stats=json.loads(re.search(r'TPU_STATS (\{[^\n]+\})',text)[1])

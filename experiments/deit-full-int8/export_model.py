@@ -4,6 +4,7 @@
 This is a project-specific quantization profile, NOT calibrated ImageNet accuracy
 or generic LiteRT builtin operator compatibility. Every Transformer block runs.
 """
+import argparse
 import hashlib
 import json
 import math
@@ -17,6 +18,10 @@ import tflite as t
 
 ROOT=Path(__file__).resolve().parent
 BUILD=ROOT/'build'
+# --packed: store dense weights as [N/4][K/8][4][8] and requant parameters as
+# one uint64 per channel (requant8 rs2 format) for project::linear_packed.
+# Layout only: quantization, reference outputs and stage hashes are identical.
+PACKED=False
 D,T,H,HEADS=192,197,768,3
 
 def away(a):
@@ -45,7 +50,7 @@ def bits(s): return struct.unpack('<I',struct.pack('<f',float(s)))[0]
 
 class Blob:
     def __init__(self,kind,sx,sy):
-        self.meta=[0]*64;self.meta[0]=kind;self.meta[3]=bits(sx);self.meta[4]=bits(sy)
+        self.meta=[0]*64;self.meta[0]=kind;self.meta[3]=bits(sx);self.meta[4]=bits(sy);self.meta[5]=int(PACKED)
         self.data=bytearray(256)
     def add(self,a):
         self.data.extend(b'\0'*((-len(self.data))%16)); off=len(self.data)
@@ -68,7 +73,13 @@ def dense(blob,index,module,sx,sy):
     pairs=[qm(float(sx)*float(s)/float(sy)) for s in sw]
     m=np.array([p[0] for p in pairs],dtype='<i4');s=np.array([p[1] for p in pairs],dtype='<i4')
     bq=bq.astype('<i4')
-    blob.params(index,blob.add(wq),blob.add(bq),blob.add(m),blob.add(s))
+    if PACKED:
+        n,k=wq.shape;assert n%4==0 and k%8==0,(n,k)
+        packed=np.ascontiguousarray(wq.reshape(n//4,4,k//8,8).transpose(0,2,1,3))
+        params=(m.astype(np.uint32).astype('<u8')|(s.astype(np.int8).view(np.uint8).astype('<u8')<<np.uint64(32))).astype('<u8')
+        blob.params(index,blob.add(packed),blob.add(bq),blob.add(params),0)
+    else:
+        blob.params(index,blob.add(wq),blob.add(bq),blob.add(m),blob.add(s))
     return (wq,bq,m,s)
 def linear(x,p,lut=None):
     w,b,m,s=p
@@ -175,7 +186,11 @@ def make_flatbuffer(blobs,scales,sinput):
     return bytes(b.Output())
 
 def main():
-    BUILD.mkdir(exist_ok=True)
+    global BUILD,PACKED
+    parser=argparse.ArgumentParser();parser.add_argument('--packed',action='store_true')
+    PACKED=parser.parse_args().packed
+    if PACKED: BUILD=BUILD/'packed'
+    BUILD.mkdir(parents=True,exist_ok=True)
     source=ROOT.parent/'deit-tiny-inspect'
     manifest=json.loads((source/'results/model-manifest.json').read_text())
     ckpt=ROOT.parent/'deit-tiny-inspect'/manifest['checkpoint_file']
@@ -248,6 +263,7 @@ def main():
         input_sha256=hashlib.sha256(xq.tobytes()).hexdigest(),model_bytes=len(raw),quantized_top1=int(np.argmax(result)),
         float_top1=int(torch.argmax(logits)),stage_hashes=stagehashes,output_scale=float(sl),
         profile='Project W8A8 matrices; INT32 bias; fixed-point Q16 LayerNorm affine; integer isqrt variance; Q24 exp-LUT Softmax with UINT8 probabilities; Plan-A GELU LUT; static per-tensor activations/per-channel matrix weights',
+        weight_layout='packed [N/4][K/8][4][8] + uint64 requant params' if PACKED else 'row-major [N][K] + int32 multiplier/shift',
         limitations=['Synthetic input and scale selection, not representative calibration or dataset accuracy',
                     'Project integer LayerNorm/Softmax approximations, not LiteRT builtin bit-exact compatibility',
                     'Custom TFLM graph operators contain embedding, complete Transformer blocks and final head',

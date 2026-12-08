@@ -40,6 +40,9 @@ def main():
     args.add_argument('--project-kernel',action='store_true')
     args.add_argument('--block',type=int,choices=[1,2,4],default=1)
     args.add_argument('--fused',action='store_true')
+    args.add_argument('--packed-rows',type=int,choices=[0,1,2,3,4],default=0)
+    args.add_argument('--packed-lean',action='store_true')
+    args.add_argument('--packed-unroll',action='store_true')
     a=args.parse_args()
     if a.fused: a.gelu=True
     if a.block>1 or a.fused: a.custom=True
@@ -89,6 +92,7 @@ def main():
     variant='qmac-only' if a.qmac_only else ('custom' if a.custom else 'baseline')
     if a.project_kernel: variant+='-kernel'
     if a.block>1: variant+=f'-b{a.block}'
+    if a.packed_rows: a.custom=True; variant+=f'-packed-r{a.packed_rows}'+('-lean' if a.packed_lean else '')+('-unroll' if a.packed_unroll else '')
     out=BUILD/shape/(a.target+'-'+variant)
     out.mkdir(parents=True,exist_ok=True)
     appobjects=[]
@@ -101,6 +105,7 @@ def main():
         if a.fused: command+=['-DUSE_FUSION']
         if a.project_kernel: command+=['-DUSE_PROJECT_KERNEL']
         command += [f'-DPROJECT_BLOCK={a.block}']
+        if a.packed_rows: command+=['-DUSE_PACKED_WEIGHTS',f'-DPROJECT_PACKED_ROWS={a.packed_rows}']+(['-DPROJECT_PACKED_LEAN_EPILOGUE'] if a.packed_lean else [])+(['-DPROJECT_PACKED_UNROLL'] if a.packed_unroll else [])
         run(command+['-c',str(ROOT/src),'-o',str(obj)],out/(src+'.log'))
         appobjects.append(str(obj))
     exe=out/('program.elf' if a.target=='riscv' else 'program')

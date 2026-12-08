@@ -69,6 +69,8 @@ def checkpoint():
     run('x1-qmac-inference-2026-11-03',sys.executable,'run.py')
     run('x1-qmac-inference-2026-11-03',sys.executable,'check_kernel.py')
     run('tpu-evaluation-2026-11-02',sys.executable,'evaluate.py','--variants','qmac-inline','tpu-inline-hoist')
+    # CPU packed-weight variant (XP), reported next to the five-stage chain.
+    run('packed-inference-2026-11-26',sys.executable,'run.py')
     run('b0-full-inference-2026-11-03',sys.executable,'collect.py')
     print('Five-stage summary: experiments/b0-full-inference-2026-11-03/build/REPORT.md',flush=True)
 

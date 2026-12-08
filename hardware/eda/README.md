@@ -60,8 +60,19 @@ The full reports are under the local ignored directory
 ## Reproduce
 
 The staging script uses CV-Wally revision
-`084f2c233bbc55a457d86566d9132abb2f7db010` from the local RTL checkout. When
-`--workloads` is omitted, `prepare.py` builds the bare-metal workloads
+`084f2c233bbc55a457d86566d9132abb2f7db010` from the local RTL checkout. To
+recreate that exact revision without the local clone, check out upstream
+CORE-V-Wally commit `2f82f001139358be7646e910ff6fa2a140bed620` and apply
+[cvw-qmac-integration.patch](cvw-qmac-integration.patch) (SHA-256
+`a16d377e978ff5efaf84921bc835af3b442122debd2246fe07ae26c248076b19`):
+
+```sh
+git clone https://github.com/openhwgroup/cvw hardware/cvw
+git -C hardware/cvw checkout 2f82f001139358be7646e910ff6fa2a140bed620
+git -C hardware/cvw am ../eda/cvw-qmac-integration.patch
+```
+
+When `--workloads` is omitted, `prepare.py` builds the bare-metal workloads
 deterministically from version-controlled source (`start.S`, `link.ld`, and
 `build_workloads.py` with `seed=6455` and the pinned xPack GCC 15.2.0
 toolchain), reproducing the exact historical `B1`, `X1`, `X2`, and packed

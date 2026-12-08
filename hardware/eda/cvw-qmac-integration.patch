@@ -1,0 +1,662 @@
+From 084f2c233bbc55a457d86566d9132abb2f7db010 Mon Sep 17 00:00:00 2001
+From: Shucheng Gong <gsc20040611@gmail.com>
+Date: Thu, 5 Nov 2026 19:15:44 +0800
+Subject: [PATCH] Integrate verified qmac/requant core and optional wide IROM
+ fetch
+
+---
+ config/rv64imc/config.vh        | 235 ++++++++++++++++++++++++++++++++
+ config/shared/parameter-defs.vh |  10 ++
+ src/cvw.sv                      |   2 +
+ src/ieu/controller.sv           |  19 ++-
+ src/ieu/datapath.sv             |  25 +++-
+ src/ieu/ieu.sv                  |   8 +-
+ src/ieu/qmac8.sv                |  19 +++
+ src/ieu/regfile.sv              |   6 +-
+ src/ieu/requant8.sv             |  18 +++
+ src/ifu/irom.sv                 |  43 ++++--
+ src/ifu/spill.sv                |   4 +-
+ src/privileged/privileged.sv    |   3 +-
+ src/wally/wallypipelinedcore.sv |   5 +-
+ 13 files changed, 374 insertions(+), 23 deletions(-)
+ create mode 100644 config/rv64imc/config.vh
+ create mode 100644 src/ieu/qmac8.sv
+ create mode 100644 src/ieu/requant8.sv
+
+diff --git a/config/rv64imc/config.vh b/config/rv64imc/config.vh
+new file mode 100644
+index 000000000..ddedf706b
+--- /dev/null
++++ b/config/rv64imc/config.vh
+@@ -0,0 +1,235 @@
++//////////////////////////////////////////
++// config.vh
++//
++// Written: David_Harris@hmc.edu 4 January 2021
++// Modified: Jordan Carlin jcarlin@hmc.edu 14 May 2024
++//
++// Purpose: Specify which features of Wally are enabled and set
++//          configuration parameters
++//
++// A component of the Wally configurable RISC-V project.
++//
++// Copyright (C) 2021 Harvey Mudd College & Oklahoma State University
++//
++// SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
++//
++// Licensed under the Solderpad Hardware License v 2.1 (the “License”); you may not use this file
++// except in compliance with the License, or, at your option, the Apache License version 2.0. You
++// may obtain a copy of the License at
++//
++// https://solderpad.org/licenses/SHL-2.1/
++//
++// Unless required by applicable law or agreed to in writing, any work distributed under the
++// License is distributed on an “AS IS” BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
++// either express or implied. See the License for the specific language governing permissions
++// and limitations under the License.
++////////////////////////////////////////////////////////////////////////////////////////////////
++
++`include "BranchPredictorType.vh"
++
++// RV32 or RV64: XLEN = 32 or 64
++localparam XLEN = 32'd64;
++
++// IEEE 754 compliance
++localparam logic IEEE754 = 0;
++
++// RISC-V configuration per specification
++// Base instruction set (defaults to I if E is not supported)
++localparam logic E_SUPPORTED = 0;
++
++// Integer instruction set extensions
++localparam logic ZIFENCEI_SUPPORTED = 0; // Instruction-Fetch fence
++localparam logic ZICSR_SUPPORTED    = 1; // CSR Instructions
++localparam logic ZICCLSM_SUPPORTED  = 0; // Misaligned loads/stores
++localparam logic ZICOND_SUPPORTED   = 0; // Integer conditional operations
++
++// Multiplication & division extensions
++// M implies (and in the configuration file requires) Zmmul
++localparam logic M_SUPPORTED     = 1;
++localparam logic ZMMUL_SUPPORTED = 1;
++
++// Atomic extensions
++// A extension is Zaamo + Zalrsc
++localparam logic ZAAMO_SUPPORTED  = 0;
++localparam logic ZALRSC_SUPPORTED = 0;
++
++// Bit manipulation extensions
++// B extension is Zba + Zbb + Zbs
++localparam logic ZBA_SUPPORTED = 0;
++localparam logic ZBB_SUPPORTED = 0;
++localparam logic ZBS_SUPPORTED = 0;
++localparam logic ZBC_SUPPORTED = 0;
++
++// Scalar crypto extensions
++// Zkn is all 6 of these
++localparam logic ZBKB_SUPPORTED = 0;
++localparam logic ZBKC_SUPPORTED = 0;
++localparam logic ZBKX_SUPPORTED = 0;
++localparam logic ZKND_SUPPORTED = 0;
++localparam logic ZKNE_SUPPORTED = 0;
++localparam logic ZKNH_SUPPORTED = 0;
++
++// Compressed extensions
++// C extension is Zca + Zcf (if RV32 and F supported) + Zcd (if D supported)
++// All compressed extensions require Zca
++localparam logic ZCA_SUPPORTED = 1;
++localparam logic ZCB_SUPPORTED = 0;
++localparam logic ZCF_SUPPORTED = 0; // RV32 only, requires F
++localparam logic ZCD_SUPPORTED = 0; // requires D
++
++// Floating point extensions
++localparam logic F_SUPPORTED   = 0;
++localparam logic D_SUPPORTED   = 0;
++localparam logic Q_SUPPORTED   = 0;
++localparam logic ZFH_SUPPORTED = 0;
++localparam logic ZFA_SUPPORTED = 0;
++
++// privilege modes
++localparam logic S_SUPPORTED = 0; // Supervisor mode
++localparam logic U_SUPPORTED = 0; // User mode
++
++// Supervisor level extensions
++localparam logic SSTC_SUPPORTED = 0; // Supervisor-mode timer interrupts
++
++// Hardware performance counters
++localparam logic ZICNTR_SUPPORTED = 1;
++localparam logic ZIHPM_SUPPORTED  = 0;
++localparam COUNTERS = 12'd3;
++
++// Cache-management operation extensions
++localparam logic ZICBOM_SUPPORTED = 0;
++localparam logic ZICBOZ_SUPPORTED = 0;
++localparam logic ZICBOP_SUPPORTED = 0;
++
++// Virtual memory extensions
++localparam logic SV32_SUPPORTED    = 0;
++localparam logic SV39_SUPPORTED    = 0;
++localparam logic SV48_SUPPORTED    = 0;
++localparam logic SV57_SUPPORTED    = 0;
++localparam logic SVPBMT_SUPPORTED  = 0;
++localparam logic SVNAPOT_SUPPORTED = 0;
++localparam logic SVINVAL_SUPPORTED = 0;
++localparam logic SVADU_SUPPORTED   = 0;
++
++// LSU microarchitectural Features
++localparam logic BUS_SUPPORTED = 0;
++localparam logic DCACHE_SUPPORTED = 0;
++localparam logic ICACHE_SUPPORTED = 0;
++localparam logic VECTORED_INTERRUPTS_SUPPORTED = 1;
++localparam logic BIGENDIAN_SUPPORTED = 0;
++
++// TLB configuration.  Entries should be a power of 2
++localparam ITLB_ENTRIES = 32'd0;
++localparam DTLB_ENTRIES = 32'd0;
++
++// Cache configuration.  Sizes should be a power of two
++// typical configuration 4 ways, 4096 bytes per way, 256 bit or more lines
++localparam DCACHE_NUMWAYS = 32'd4;
++localparam DCACHE_WAYSIZEINBYTES = 32'd4096;
++localparam DCACHE_LINELENINBITS = 32'd512;
++localparam ICACHE_NUMWAYS = 32'd4;
++localparam ICACHE_WAYSIZEINBYTES = 32'd4096;
++localparam ICACHE_LINELENINBITS = 32'd512;
++localparam CACHE_SRAMLEN = 32'd128;
++
++// Integer Divider Configuration
++// IDIV_BITSPERCYCLE must be 1, 2, or 4
++localparam IDIV_BITSPERCYCLE = 32'd4;
++localparam logic IDIV_ON_FPU = 0;
++
++// Legal number of PMP entries are 0, 16, or 64
++localparam PMP_ENTRIES = 32'd0;
++localparam PMP_G = 32'b0; // grain of 8 bytes is supported for uncached RV64
++
++// Address space
++localparam logic [63:0] RESET_VECTOR = 64'h0000000080000000;
++
++// WFI Timeout Wait
++localparam WFI_TIMEOUT_BIT = 32'd16;
++
++// Peripheral Physical Addresses
++// Peripheral memory space extends from BASE to BASE+RANGE
++// Range should be a thermometer code with 0's in the upper bits and 1s in the lower bits
++localparam logic DTIM_SUPPORTED = 1;
++localparam logic [63:0] DTIM_BASE        = 64'h80000000;
++localparam logic [63:0] DTIM_RANGE       = 64'h0000FFFF;
++localparam logic IROM_SUPPORTED = 1;
++localparam logic [63:0] IROM_BASE        = 64'h80000000;
++localparam logic [63:0] IROM_RANGE       = 64'h0000FFFF;
++localparam logic BOOTROM_SUPPORTED = 0;
++localparam logic [63:0] BOOTROM_BASE     = 64'h00001000;
++localparam logic [63:0] BOOTROM_RANGE    = 64'h00000FFF;
++localparam logic BOOTROM_PRELOAD = 1'b0;
++localparam logic UNCORE_RAM_SUPPORTED = 0;
++localparam logic [63:0] UNCORE_RAM_BASE  = 64'h80000000;
++localparam logic [63:0] UNCORE_RAM_RANGE = 64'h07FFFFFF;
++localparam logic UNCORE_RAM_PRELOAD = 1'b0;
++localparam logic EXT_MEM_SUPPORTED = 0;
++localparam logic [63:0] EXT_MEM_BASE     = 64'h80000000;
++localparam logic [63:0] EXT_MEM_RANGE    = 64'h07FFFFFF;
++localparam logic CLINT_SUPPORTED = 0;
++localparam logic [63:0] CLINT_BASE       = 64'h02000000;
++localparam logic [63:0] CLINT_RANGE      = 64'h0000FFFF;
++localparam logic GPIO_SUPPORTED = 0;
++localparam logic [63:0] GPIO_BASE        = 64'h10060000;
++localparam logic [63:0] GPIO_RANGE       = 64'h000000FF;
++localparam logic UART_SUPPORTED = 0;
++localparam logic [63:0] UART_BASE        = 64'h10000000;
++localparam logic [63:0] UART_RANGE       = 64'h00000007;
++localparam logic PLIC_SUPPORTED = 0;
++localparam logic [63:0] PLIC_BASE        = 64'h0C000000;
++localparam logic [63:0] PLIC_RANGE       = 64'h03FFFFFF;
++localparam logic SDC_SUPPORTED = 0;
++localparam logic [63:0] SDC_BASE         = 64'h00013000;
++localparam logic [63:0] SDC_RANGE        = 64'h00000FFF;
++localparam logic SPI_SUPPORTED = 0;
++localparam logic [63:0] SPI_BASE         = 64'h10040000;
++localparam logic [63:0] SPI_RANGE        = 64'h00000FFF;
++localparam logic PWM_SUPPORTED = 0;
++localparam logic [63:0] PWM_BASE         = 64'h10020000;
++localparam logic [63:0] PWM_RANGE        = 64'h000000FF;
++
++// Bus Interface width
++localparam AHBW = (XLEN);
++
++// Test modes
++
++// AHB
++localparam RAM_LATENCY = 32'b0;
++localparam logic BURST_EN = 1;
++
++// Tie GPIO outputs back to inputs
++localparam logic GPIO_LOOPBACK_TEST = 1;
++localparam logic SPI_LOOPBACK_TEST  = 1;
++
++// Hardware configuration
++localparam UART_PRESCALE = 32'd1;
++localparam PWM_WIDTH = 32'd16;
++
++// Interrupt configuration
++localparam PLIC_NUM_SRC = 32'd10;
++// comment out the following if >=32 sources
++localparam PLIC_NUM_SRC_LT_32 = (PLIC_NUM_SRC < 32);
++localparam PLIC_GPIO_ID = 32'd3;
++localparam PLIC_UART_ID = 32'd10;
++localparam PLIC_SPI_ID = 32'd6;
++localparam PLIC_SDC_ID = 32'd9;
++localparam PLIC_PWM_ID = 32'd7;
++
++// Branch prediction
++localparam logic BPRED_SUPPORTED = 0;
++localparam BPRED_TYPE = `BP_GSHARE; // BP_GSHARE_BASIC, BP_GLOBAL, BP_GLOBAL_BASIC, BP_TWOBIT
++localparam BPRED_SIZE = 32'd10;
++localparam BPRED_NUM_LHR = 32'd6;
++localparam BTB_SIZE = 32'd10;
++localparam RAS_SIZE = 32'd16;
++localparam INSTR_CLASS_PRED = 0;
++
++// FPU division architecture
++localparam RADIX = 32'd4;
++localparam DIVCOPIES = 32'd4;
++
++// Memory synthesis configuration
++localparam logic USE_SRAM = 0;
++
++`include "config-shared.vh"
+diff --git a/config/shared/parameter-defs.vh b/config/shared/parameter-defs.vh
+index 935166276..3157328cb 100644
+--- a/config/shared/parameter-defs.vh
++++ b/config/shared/parameter-defs.vh
+@@ -4,6 +4,16 @@
+ `include "BranchPredictorType.vh"
+ 
+ localparam cvw_t P = '{
++`ifdef IROM_FETCH64_ENABLE
++  IROM_FETCH64 : 1'b1,
++`else
++  IROM_FETCH64 : 1'b0,
++`endif
++`ifdef XQMAC_ENABLE
++  XQMAC_SUPPORTED : 1'b1,
++`else
++  XQMAC_SUPPORTED : 1'b0,
++`endif
+   XLEN :                 XLEN,
+   IEEE754 :              IEEE754,
+   MISA :                 MISA,
+diff --git a/src/cvw.sv b/src/cvw.sv
+index ceb0503a1..fc57a207e 100644
+--- a/src/cvw.sv
++++ b/src/cvw.sv
+@@ -308,6 +308,8 @@ typedef struct packed {
+   int DIVBLEN    ;
+ // integer division/remainder constants
+   int INTDIVb    ;
++  logic XQMAC_SUPPORTED; // Project packed signed INT8 MAC (RV64 only)
++  logic IROM_FETCH64; // Optional full 64-bit IROM halfword alignment
+ } cvw_t;
+ 
+ endpackage
+diff --git a/src/ieu/controller.sv b/src/ieu/controller.sv
+index ae93f62a5..aa8edceff 100644
+--- a/src/ieu/controller.sv
++++ b/src/ieu/controller.sv
+@@ -49,6 +49,8 @@ module controller import cvw::*;  #(parameter cvw_t P) (
+   input  logic [1:0]  FlagsE,                  // Comparison flags ({eq, lt})
+   input  logic        FWriteIntE,              // Write integer register, coming from FPU controller
+   input  logic        FCvtIntE,                              // FPU convert float to int
++  output logic        QMacActiveE, RequantActiveE,
++  output logic [1:0]  ForwardCE,
+   output logic        PCSrcE,                  // Select signal to choose next PC (for datapath and Hazard unit)
+   output logic        ALUSrcAE, ALUSrcBE,      // ALU operands
+   output logic        ALUResultSrcE,           // Selects result to pass on to Memory stage
+@@ -92,6 +94,7 @@ module controller import cvw::*;  #(parameter cvw_t P) (
+   output logic [4:0]  RdW                      // Register destinations in Execute, Memory, or Writeback stage
+ );
+ 
++  logic QMacD, QMacE, RequantD;
+   logic [4:0] Rs1E;                      // pipelined register sources
+   logic [6:0] OpD;                             // Opcode in Decode stage
+   logic [2:0] Funct3D;                         // Funct3 field in Decode stage
+@@ -168,6 +171,14 @@ module controller import cvw::*;  #(parameter cvw_t P) (
+   assign Rs2D    = InstrD[24:20];
+   assign RdD     = InstrD[11:7];
+ 
++  assign QMacD = P.XQMAC_SUPPORTED && P.XLEN == 64 &&
++                 ((InstrD & 32'hfe00707f) == 32'h4000000b);
++  flopenrc #(1) qmacregE(clk, reset, FlushE, ~StallE, QMacD, QMacE);
++  assign QMacActiveE = QMacE;
++  assign RequantD = P.XQMAC_SUPPORTED && P.XLEN == 64 &&
++                    ((InstrD & 32'hfe00707f) == 32'h4200000b);
++  flopenrc #(1) requantregE(clk, reset, FlushE, ~StallE, RequantD, RequantActiveE);
++
+   // Funct 7 checking
+   // Be rigorous about detecting illegal instructions if CSRs or bit manipulation or conditional ops are supported
+   // otherwise be cheap
+@@ -242,6 +253,8 @@ module controller import cvw::*;  #(parameter cvw_t P) (
+   always_comb begin
+     ControlsD = `CTRLW'b0_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_1; // default: Illegal instruction
+     case(OpD)
++      7'b0001011: if (QMacD | RequantD)
++                      ControlsD = `CTRLW'b1_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;
+     // RegWrite_ImmSrc_ALUSrc(A_B)_MemRW_ResultSrc_Branch_ALUOp_Jump_ALUResultSrc_BaseW64_CSRRead_Privileged_Fence_MDU_Atomic_CMO_Illegal
+       7'b0000011: if (LFunctD)
+                       ControlsD = `CTRLW'b1_000_01_10_001_0_0_0_0_0_0_0_0_0_00_0_0; // loads
+@@ -460,6 +473,10 @@ module controller import cvw::*;  #(parameter cvw_t P) (
+   always_comb begin
+     ForwardAE = 2'b00;
+     ForwardBE = 2'b00;
++    ForwardCE = 2'b00;
++    if (QMacE && RdE != 0)
++      if ((RdE == RdM) & RegWriteM) ForwardCE = 2'b10;
++      else if ((RdE == RdW) & RegWriteW) ForwardCE = 2'b01;
+     if (Rs1E != 5'b0)
+       if      ((Rs1E == RdM) & RegWriteM) ForwardAE = 2'b10;
+       else if ((Rs1E == RdW) & RegWriteW) ForwardAE = 2'b01;
+@@ -471,7 +488,7 @@ module controller import cvw::*;  #(parameter cvw_t P) (
+ 
+   // Stall on dependent operations that finish in Mem Stage and can't bypass in time
+   // Structural hazard causes stall if any of these events occur
+-  assign MatchDE = ((Rs1D == RdE) | (Rs2D == RdE)) & (RdE != 5'b0); // Decode-stage instruction source depends on result from execute stage instruction
++  assign MatchDE = ((Rs1D == RdE) | (Rs2D == RdE) | (QMacD & (RdD == RdE))) & (RdE != 5'b0); // Decode-stage instruction source depends on result from execute stage instruction
+   assign LoadStallD = (MemReadE|SCE) & MatchDE;
+   assign StoreStallD = MemRWD[1] & MemRWE[0];   // Store or AMO followed by load or AMO
+   assign CSRRdStallD = CSRReadE & MatchDE;
+diff --git a/src/ieu/datapath.sv b/src/ieu/datapath.sv
+index 7bed5a0aa..49baba38b 100644
+--- a/src/ieu/datapath.sv
++++ b/src/ieu/datapath.sv
+@@ -30,6 +30,9 @@
+ 
+ module datapath import cvw::*;  #(parameter cvw_t P) (
+   input  logic              clk, reset,
++  input  logic              QMacActiveE, RequantActiveE,
++  output logic             IllegalCustomE,
++  input  logic [1:0]        ForwardCE,
+   // Decode stage signals
+   input  logic [2:0]        ImmSrcD,                 // Selects type of immediate extension
+   input  logic [31:0]       InstrD,                  // Instruction in Decode stage
+@@ -95,8 +98,13 @@ module datapath import cvw::*;  #(parameter cvw_t P) (
+   logic [P.XLEN-1:0] IFCvtResultW;                   // Result from IEU, signle-cycle FPU op, or 2-cycle FCVT float to int
+   logic [P.XLEN-1:0] MulDivResultW;                  // Multiply always comes from MDU.  Divide could come from MDU or FPU (when using fdivsqrt for integer division)
+ 
++  logic [P.XLEN-1:0] R3D, R3E, AccE, QMacResultE, RequantResultE, BaseResultE;
++  logic InvalidParamsE;
++
+   // Decode stage
+-  regfile #(P.XLEN, P.E_SUPPORTED) regf(clk, reset, RegWriteW, Rs1D, Rs2D, RdW, ResultW, R1D, R2D);
++  regfile #(P.XLEN, P.E_SUPPORTED, P.XQMAC_SUPPORTED) regf(
++    .clk, .reset, .we3(RegWriteW), .a1(Rs1D), .a2(Rs2D), .a3(RdW),
++    .wd3(ResultW), .rd1(R1D), .rd2(R2D), .a4(InstrD[11:7]), .rd4(R3D));
+   extend #(P)        ext(.InstrD(InstrD[31:7]), .ImmSrcD, .ImmExtD);
+ 
+   // Execute stage pipeline register and logic
+@@ -104,6 +112,19 @@ module datapath import cvw::*;  #(parameter cvw_t P) (
+   flopenrc #(P.XLEN) RD2EReg(clk, reset, FlushE, ~StallE, R2D, R2E);
+   flopenrc #(P.XLEN) ImmExtEReg(clk, reset, FlushE, ~StallE, ImmExtD, ImmExtE);
+ 
++  flopenrc #(P.XLEN) RD3EReg(clk, reset, FlushE, ~StallE, R3D, R3E);
++  mux3 #(P.XLEN) fcemux(R3E, ResultW, IFResultM, ForwardCE, AccE);
++  if (P.XQMAC_SUPPORTED && P.XLEN == 64) begin : qmac
++    requant8 requnit(.a(ForwardedSrcAE), .params(ForwardedSrcBE), .result(RequantResultE), .invalid(InvalidParamsE));
++    qmac8 qmacunit(.a(ForwardedSrcAE), .b(ForwardedSrcBE), .acc(AccE), .result(QMacResultE));
++  end else begin
++    assign QMacResultE = '0;
++    assign RequantResultE = '0;
++    assign InvalidParamsE = 1'b0;
++  end
++  assign IllegalCustomE = RequantActiveE & InvalidParamsE;
++  assign IEUResultE = QMacActiveE ? QMacResultE : RequantActiveE ? RequantResultE : BaseResultE;
++
+   mux3  #(P.XLEN)  faemux(R1E, ResultW, IFResultM, ForwardAE, ForwardedSrcAE);
+   mux3  #(P.XLEN)  fbemux(R2E, ResultW, IFResultM, ForwardBE, ForwardedSrcBE);
+   comparator #(P.XLEN) comp(ForwardedSrcAE, ForwardedSrcBE, BranchSignedE, FlagsE);
+@@ -111,7 +132,7 @@ module datapath import cvw::*;  #(parameter cvw_t P) (
+   mux2  #(P.XLEN)  srcbmux(ForwardedSrcBE, ImmExtE, ALUSrcBE, SrcBE);
+   alu   #(P)       alu(SrcAE, SrcBE, W64E, UW64E, SubArithE, ALUSelectE, BSelectE, ZBBSelectE, Funct3E, Funct7E, Rs2E, BALUControlE, BMUActiveE, CZeroE, ALUResultE, IEUAdrE);
+   mux2  #(P.XLEN)  altresultmux(ImmExtE, PCLinkE, JumpE, AltResultE);
+-  mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, IEUResultE);
++  mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, BaseResultE);
+ 
+   // Memory stage pipeline register
+   flopenrc #(P.XLEN) SrcAMReg(clk, reset, FlushM, ~StallM, SrcAE, SrcAM);
+diff --git a/src/ieu/ieu.sv b/src/ieu/ieu.sv
+index f6b826cae..3a874e48e 100644
+--- a/src/ieu/ieu.sv
++++ b/src/ieu/ieu.sv
+@@ -34,6 +34,7 @@ module ieu import cvw::*;  #(parameter cvw_t P) (
+   input  logic [1:0]        STATUS_FS,                       // is FPU enabled?
+   input  logic [3:0]        ENVCFG_CBE,                      // Cache block operation enables
+   input  logic              IllegalIEUFPUInstrD,             // Illegal instruction
++  output logic              IllegalCustomM,
+   output logic              IllegalBaseInstrD,               // Illegal I-type instruction, or illegal RV32 access to upper 16 registers
+   // Execute stage signals
+   input  logic [P.XLEN-1:0] PCE,                             // PC
+@@ -95,6 +96,9 @@ module ieu import cvw::*;  #(parameter cvw_t P) (
+   logic       SubArithE;                                     // Subtraction or arithmetic shift
+   logic       UW64E;                                         // .uw-type instruction
+ 
++  logic QMacActiveE, RequantActiveE, IllegalCustomE;
++  flopenrc #(1) customfaultregM(clk, reset, FlushM, ~StallM, IllegalCustomE, IllegalCustomM);
++  logic [1:0] ForwardCE;
+   logic [6:0] Funct7E;
+ 
+   // Forwarding signals
+@@ -111,7 +115,7 @@ module ieu import cvw::*;  #(parameter cvw_t P) (
+     .IllegalIEUFPUInstrD, .IllegalBaseInstrD,
+     .StructuralStallD, .LoadStallD, .StoreStallD, .Rs1D, .Rs2D,  .Rs2E,
+     .StallE, .FlushE, .FlagsE, .FWriteIntE,
+-    .PCSrcE, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE,
++    .QMacActiveE, .RequantActiveE, .ForwardCE, .PCSrcE, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE,
+     .Funct3E, .Funct7E, .IntDivE, .W64E, .UW64E, .SubArithE, .BranchD, .BranchE, .JumpD, .JumpE,
+     .BranchSignedE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE, .MDUActiveE,
+     .FCvtIntE, .ForwardAE, .ForwardBE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
+@@ -121,7 +125,7 @@ module ieu import cvw::*;  #(parameter cvw_t P) (
+     .RdW, .RdE, .RdM);
+ 
+   datapath #(P) dp(
+-    .clk, .reset, .ImmSrcD, .InstrD, .Rs1D, .Rs2D, .Rs2E, .StallE, .FlushE, .ForwardAE, .ForwardBE, .W64E, .UW64E, .SubArithE,
++    .clk, .reset, .QMacActiveE, .RequantActiveE, .IllegalCustomE, .ForwardCE, .ImmSrcD, .InstrD, .Rs1D, .Rs2D, .Rs2E, .StallE, .FlushE, .ForwardAE, .ForwardBE, .W64E, .UW64E, .SubArithE,
+     .Funct3E, .Funct7E, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE, .JumpE, .BranchSignedE,
+     .PCE, .PCLinkE, .FlagsE, .IEUAdrE, .ForwardedSrcAE, .ForwardedSrcBE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE,
+     .StallM, .FlushM, .FWriteIntM, .FIntResM, .SrcAM, .WriteDataM, .FCvtIntW,
+diff --git a/src/ieu/qmac8.sv b/src/ieu/qmac8.sv
+new file mode 100644
+index 000000000..7befd1841
+--- /dev/null
++++ b/src/ieu/qmac8.sv
+@@ -0,0 +1,19 @@
++// Project Xqmac8 v0.1. Pure register operation; no memory side effects.
++// Signed 8-bit lanes; INT32 wrapping accumulation, sign-extended to RV64.
++module qmac8(input logic [63:0] a, b, acc, output logic [63:0] result);
++  logic signed [15:0] products[8];
++  logic signed [18:0] pair_sum[4], quad_sum[2], dot;
++  logic [31:0] low;
++  for (genvar i=0; i<8; i++) begin
++    assign products[i] = $signed(a[8*i+:8]) * $signed(b[8*i+:8]);
++  end
++  for (genvar i=0; i<4; i++) begin
++    assign pair_sum[i] = 19'(products[2*i]) + 19'(products[2*i+1]);
++  end
++  for (genvar i=0; i<2; i++) begin
++    assign quad_sum[i] = pair_sum[2*i] + pair_sum[2*i+1];
++  end
++  assign dot = quad_sum[0] + quad_sum[1];
++  assign low = acc[31:0] + {{13{dot[18]}},dot};
++  assign result = {{32{low[31]}},low};
++endmodule
+diff --git a/src/ieu/regfile.sv b/src/ieu/regfile.sv
+index db3b3b531..588576bda 100644
+--- a/src/ieu/regfile.sv
++++ b/src/ieu/regfile.sv
+@@ -28,11 +28,13 @@
+ // and limitations under the License.
+ ////////////////////////////////////////////////////////////////////////////////////////////////
+ 
+-module regfile #(parameter XLEN, E_SUPPORTED) (
++module regfile #(parameter XLEN, E_SUPPORTED, THIRD_READ = 0) (
+   input  logic             clk, reset,
+   input  logic             we3,                 // Write enable
+   input  logic [4:0]       a1, a2, a3,          // Source registers to read (a1, a2), destination register to write (a3)
+   input  logic [XLEN-1:0]  wd3,                 // Write data for port 3
++  input logic [4:0] a4,
++  output logic [XLEN-1:0] rd4,
+   output logic [XLEN-1:0]  rd1, rd2);           // Read data for ports 1, 2
+ 
+   localparam NUMREGS = E_SUPPORTED ? 16 : 32;   // only 16 registers in E mode
+@@ -53,6 +55,8 @@ module regfile #(parameter XLEN, E_SUPPORTED) (
+     if (reset) for(i=1; i<NUMREGS; i++) rf[i] <= '0;
+     else       if (we3)                 rf[a3] <= wd3;
+ 
++  if (THIRD_READ) assign rd4 = (a4 != 0) ? rf[a4] : '0;
++  else assign rd4 = '0;
+   assign rd1 = (a1 != 0) ? rf[a1] : 0;
+   assign rd2 = (a2 != 0) ? rf[a2] : 0;
+ endmodule
+diff --git a/src/ieu/requant8.sv b/src/ieu/requant8.sv
+new file mode 100644
+index 000000000..3f0935b38
+--- /dev/null
++++ b/src/ieu/requant8.sv
+@@ -0,0 +1,18 @@
++// Functional first implementation of project requant8 v0.2.
++// Wide arithmetic is retained through saturation. Timing/area are not established.
++module requant8(input logic [63:0] a, params,
++                output logic [63:0] result, output logic invalid);
++  logic signed [63:0] x, multiplier, product, rounded, scaled, offset;
++  logic signed [7:0] shift;
++  logic [5:0] bits;
++  assign shift = $signed(params[39:32]);
++  assign invalid = (params[63:48] != 0) | params[31] | (shift < -31) | (shift > 30);
++  assign bits = 6'(31 - 32'(shift));
++  assign x = {{32{a[31]}},a[31:0]};
++  assign multiplier = {32'b0,params[31:0]};
++  assign product = x * multiplier;
++  assign rounded = product + (64'sd1 << (bits-1'b1));
++  assign scaled = rounded >>> bits;
++  assign offset = scaled + {{56{params[47]}},params[47:40]};
++  assign result = offset > 127 ? 64'd127 : offset < -128 ? -64'sd128 : offset;
++endmodule
+diff --git a/src/ifu/irom.sv b/src/ifu/irom.sv
+index 3bd3c7fda..b7f406fd1 100644
+--- a/src/ifu/irom.sv
++++ b/src/ifu/irom.sv
+@@ -43,18 +43,35 @@ module irom import cvw::*;  #(parameter cvw_t P) (
+   // preload IROM with the FPGA bootloader by default so that it synthesizes to something, avoiding having the IEU optimized away because instructions are all 0
+   // the testbench replaces these dummy contents with the actual program of interest during simulation
+   rom1p1r #(ADDR_WDITH, P.XLEN, 1) rom(.clk, .ce, .addr(Adr[ADDR_WDITH+OFFSET-1:OFFSET]), .dout(IROMInstrFFull));
+-  if (P.XLEN == 32) assign RawIROMInstrF = IROMInstrFFull;
+-  else              begin
+-  // IROM is aligned to XLEN words, but instructions are 32 bits.  Select between the two
+-  // haves.  Adr is the Next PCF not PCF so we delay 1 cycle.
+-    flopen #(1) AdrReg2(clk, ce, Adr[2], AdrD[2]);
+-    assign RawIROMInstrF = AdrD[2] ? IROMInstrFFull[63:32] : IROMInstrFFull[31:0];
++  if (P.IROM_FETCH64) begin : fetch64
++    // The ROM already reads 64 bits. Select the 32-bit instruction window
++    // starting at the requested halfword, including windows at byte offset 2.
++    // Offset 6 still needs a second ROM access; spill.sv merges its two halves.
++    initial assert (P.XLEN == 64 && P.ZCA_SUPPORTED && !P.BUS_SUPPORTED && !P.ICACHE_SUPPORTED)
++      else $fatal(1, "IROM_FETCH64 requires dedicated uncached RV64C IROM");
++    flopen #(2) AdrReg(clk, ce, Adr[2:1], AdrD);
++    always_comb case (AdrD)
++      2'b00: IROMInstrF = IROMInstrFFull[31:0];
++      2'b01: IROMInstrF = IROMInstrFFull[47:16];
++      2'b10: IROMInstrF = IROMInstrFFull[63:32];
++      2'b11: IROMInstrF = {16'b0,IROMInstrFFull[63:48]};
++    endcase
++    assign RawIROMInstrF = '0;
++  end else begin : fetch32
++    if (P.XLEN == 32) assign RawIROMInstrF = IROMInstrFFull;
++    else              begin
++    // IROM is aligned to XLEN words, but instructions are 32 bits.  Select between the two
++    // haves.  Adr is the Next PCF not PCF so we delay 1 cycle.
++      flopen #(1) AdrReg2(clk, ce, Adr[2], AdrD[2]);
++      assign RawIROMInstrF = AdrD[2] ? IROMInstrFFull[63:32] : IROMInstrFFull[31:0];
++    end
++    // If the memory address is aligned to 2 bytes return the upper 2 bytes in the lower 2 bytes.
++    // The spill logic will handle merging the two together.
++    if (P.ZCA_SUPPORTED) begin
++      flopen #(1) AdrReg1(clk, ce, Adr[1], AdrD[1]);
++      assign IROMInstrF = AdrD[1] ? {16'b0, RawIROMInstrF[31:16]} : RawIROMInstrF;
++    end else
++      assign IROMInstrF = RawIROMInstrF;
+   end
+-  // If the memory address is aligned to 2 bytes return the upper 2 bytes in the lower 2 bytes.
+-  // The spill logic will handle merging the two together.
+-  if (P.ZCA_SUPPORTED) begin
+-    flopen #(1) AdrReg1(clk, ce, Adr[1], AdrD[1]);
+-    assign IROMInstrF = AdrD[1] ? {16'b0, RawIROMInstrF[31:16]} : RawIROMInstrF;
+-  end else
+-    assign IROMInstrF = RawIROMInstrF;
++
+ endmodule
+diff --git a/src/ifu/spill.sv b/src/ifu/spill.sv
+index d5f9815af..8e244d4b2 100644
+--- a/src/ifu/spill.sv
++++ b/src/ifu/spill.sv
+@@ -82,7 +82,9 @@ module spill import cvw::*;  #(parameter cvw_t P) (
+     assign SpillCachedF = &PCF[$clog2(P.ICACHE_LINELENINBITS/32)+1:1];
+     assign SpillUncachedF = PCF[1];
+     assign SpillF = (CacheableF ? SpillCachedF : SpillUncachedF);
+-  end else
++  end else if (P.IROM_FETCH64 && P.IROM_SUPPORTED && !P.BUS_SUPPORTED && P.XLEN == 64)
++    assign SpillF = &PCF[2:1]; // only byte offset 6 crosses the 64-bit IROM word
++  else
+     assign SpillF = PCF[1];
+   // Don't take the spill if there is a stall, TLB miss, or hardware update to the D/A bits
+   assign TakeSpillF = SpillF & ~EarlyCompressedF & ~IFUCacheBusStallF & ~ITLBMissOrUpdateAF;
+diff --git a/src/privileged/privileged.sv b/src/privileged/privileged.sv
+index a2cf9377f..35515d175 100644
+--- a/src/privileged/privileged.sv
++++ b/src/privileged/privileged.sv
+@@ -71,6 +71,7 @@ module privileged import cvw::*;  #(parameter cvw_t P) (
+   input  logic              LoadPageFaultM, StoreAmoPageFaultM,             // page faults
+   input  logic              InstrMisalignedFaultM,                          // misaligned instruction fault
+   input  logic              LoadMisalignedFaultM, StoreAmoMisalignedFaultM, // misaligned data fault
++  input  logic              IllegalCustomM, // Execute-detected custom operand fault
+   input  logic              IllegalIEUFPUInstrD,                            // illegal instruction from IEU or FPU
+   input  logic              MTimerInt, MExtInt, SExtInt, MSwInt,            // interrupt sources
+   input  logic [63:0]       MTIME_CLINT,                                    // timer value from CLINT
+@@ -128,7 +129,7 @@ module privileged import cvw::*;  #(parameter cvw_t P) (
+ 
+   // decode privileged instructions
+   privdec #(P) pmd(.clk, .reset, .StallW, .FlushW, .InstrM(InstrM[31:7]),
+-    .PrivilegedM, .IllegalIEUFPUInstrM, .IllegalCSRAccessM,
++    .PrivilegedM, .IllegalIEUFPUInstrM(IllegalIEUFPUInstrM | IllegalCustomM), .IllegalCSRAccessM,
+     .PrivilegeModeW, .STATUS_TSR, .STATUS_TVM, .STATUS_TW, .TrapM, .IllegalInstrFaultM,
+     .EcallFaultM, .BreakpointFaultM, .sretM, .mretM, .RetM, .wfiM, .wfiW, .sfencevmaM);
+ 
+diff --git a/src/wally/wallypipelinedcore.sv b/src/wally/wallypipelinedcore.sv
+index b27da2b20..d95c758f2 100644
+--- a/src/wally/wallypipelinedcore.sv
++++ b/src/wally/wallypipelinedcore.sv
+@@ -69,6 +69,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+   logic [1:0]                    MemRWM;
+   logic                          InstrValidD, InstrValidE, InstrValidM;
+   logic                          InstrMisalignedFaultM;
++  logic                          IllegalCustomM;
+   logic                          IllegalBaseInstrD, IllegalFPUInstrD, IllegalIEUFPUInstrD;
+   logic                          InstrPageFaultF, LoadPageFaultM, StoreAmoPageFaultM;
+   logic                          LoadMisalignedFaultM, LoadAccessFaultM;
+@@ -197,7 +198,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+   // integer execution unit: integer register file, datapath and controller
+   ieu #(P) ieu(.clk, .reset,
+      // Decode Stage interface
+-     .InstrD, .STATUS_FS, .ENVCFG_CBE, .IllegalIEUFPUInstrD, .IllegalBaseInstrD,
++     .InstrD, .STATUS_FS, .ENVCFG_CBE, .IllegalIEUFPUInstrD, .IllegalBaseInstrD, .IllegalCustomM,
+      // Execute Stage interface
+      .PCE, .PCLinkE, .FWriteIntE, .FCvtIntE, .IEUAdrE, .IntDivE, .W64E,
+      .Funct3E, .ForwardedSrcAE, .ForwardedSrcBE, .MDUActiveE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
+@@ -298,7 +299,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+       .RASPredPCWrongM, .IClassWrongM, .DivBusyE, .FDivBusyE,
+       .IClassM, .DCacheMiss, .DCacheAccess, .ICacheMiss, .ICacheAccess, .PrivilegedM,
+       .InstrPageFaultF, .LoadPageFaultM, .StoreAmoPageFaultM,
+-      .InstrMisalignedFaultM, .IllegalIEUFPUInstrD,
++      .InstrMisalignedFaultM, .IllegalIEUFPUInstrD, .IllegalCustomM,
+       .LoadMisalignedFaultM, .StoreAmoMisalignedFaultM,
+       .MTimerInt, .MExtInt, .SExtInt, .MSwInt,
+       .MTIME_CLINT, .IEUAdrxTvalM, .SetFflagsM,
+-- 
+2.54.0 (Apple Git-157)
+

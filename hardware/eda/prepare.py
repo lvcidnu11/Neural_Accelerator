@@ -106,6 +106,64 @@ def apply_requant_2cycle(output: Path):
     )
 
 
+def apply_requant_pipe(output: Path):
+    shutil.copyfile(HERE / "requant8_pipe.sv", output / "src/ieu/requant8.sv")
+
+    replace_once(
+        output / "src/ieu/controller.sv",
+        "  assign MDUStallD = MDUE & MatchDE; // Int mult/div is at least two cycle latency, even when coming from the FDIV\n",
+        (
+            "  assign MDUStallD = MDUE & MatchDE; // Int mult/div is at least two cycle latency, even when coming from the FDIV\n"
+            "  logic RequantStallD;\n"
+            "  assign RequantStallD = RequantActiveE & MatchDE;\n"
+        ),
+    )
+    replace_once(
+        output / "src/ieu/controller.sv",
+        "  assign StructuralStallD = LoadStallD | StoreStallD | CSRRdStallD | MDUStallD | FCvtIntStallD;\n",
+        "  assign StructuralStallD = LoadStallD | StoreStallD | CSRRdStallD | MDUStallD | FCvtIntStallD | RequantStallD;\n",
+    )
+
+    replace_once(
+        output / "src/ieu/datapath.sv",
+        "  logic [P.XLEN-1:0] R3D, R3E, AccE, QMacResultE, RequantResultE, BaseResultE;\n",
+        "  logic [P.XLEN-1:0] R3D, R3E, AccE, QMacResultE, RequantResultM, BaseResultE;\n  logic              RequantActiveM;\n",
+    )
+    replace_once(
+        output / "src/ieu/datapath.sv",
+        "    requant8 requnit(.a(ForwardedSrcAE), .params(ForwardedSrcBE), .result(RequantResultE), .invalid(InvalidParamsE));\n",
+        (
+            "    requant8 requnit(\n"
+            "      .clk, .reset, .active_e(RequantActiveE), .stall_m(StallM), .flush_m(FlushM),\n"
+            "      .a(ForwardedSrcAE), .params(ForwardedSrcBE),\n"
+            "      .active_m(RequantActiveM), .result_m(RequantResultM), .invalid_e(InvalidParamsE));\n"
+        ),
+    )
+    replace_once(
+        output / "src/ieu/datapath.sv",
+        "    assign RequantResultE = '0;\n    assign InvalidParamsE = 1'b0;\n",
+        "    assign RequantActiveM = 1'b0;\n    assign RequantResultM = '0;\n    assign InvalidParamsE = 1'b0;\n",
+    )
+    replace_once(
+        output / "src/ieu/datapath.sv",
+        "  assign IEUResultE = QMacActiveE ? QMacResultE : RequantActiveE ? RequantResultE : BaseResultE;\n",
+        "  assign IEUResultE = QMacActiveE ? QMacResultE : BaseResultE;\n",
+    )
+    replace_once(
+        output / "src/ieu/datapath.sv",
+        "  flopenrc #(P.XLEN) IFResultWReg(clk, reset, FlushW, ~StallW, IFResultM, IFResultW);\n",
+        (
+            "  flopenrc #(P.XLEN) IFResultWReg(clk, reset, FlushW, ~StallW,\n"
+            "                                  RequantActiveM ? RequantResultM : IFResultM, IFResultW);\n"
+            "`ifndef SYNTHESIS\n"
+            "  always @(posedge clk) if (!reset && RequantActiveM &&\n"
+            "      (ForwardAE == 2'b10 || ForwardBE == 2'b10 || ForwardCE == 2'b10))\n"
+            "    $fatal(1, \"requant8_pipe: unexpected M-stage forward while requant8 in M\");\n"
+            "`endif\n"
+        ),
+    )
+
+
 LSU_PASSTHROUGH = """      logic [1:0] BusRW;                    // Non-DTIM memory access, ignore cacheableM
       logic [P.XLEN-1:0] FetchBuffer;
       assign BusRW = ~SelDTIM ? LSURWM : 0;
@@ -277,6 +335,8 @@ def main():
                                help="stage the equivalent rounding-bit requant8 datapath")
     requant_group.add_argument("--requant-2cycle", action="store_true",
                                help="stage the two-cycle rounding-bit requant8 datapath and E-stage stall handshake")
+    requant_group.add_argument("--requant-pipe", action="store_true",
+                               help="stage the two-stage E->M pipelined requant8 datapath (P14, 1-cycle issue)")
     parser.add_argument("--stream-prefetch", action="store_true",
                         help="stage the LSU stream prefetch buffer (bus, no D-cache configurations)")
     parser.add_argument("--sb-streams", type=int, default=6, help="prefetch streams (default: 6)")
@@ -296,6 +356,8 @@ def main():
                         help="enable CV-Wally's Zbkb bit-manipulation unit (packh/packw for the P8 epilogue)")
     parser.add_argument("--idiv-bits", type=int, choices=(1, 2, 4), default=4,
                         help="integer divider bits per cycle in config.vh (P1 timing relief; default: 4)")
+    parser.add_argument("--bpred-bits", type=int, choices=(0, 4, 5, 6, 8, 10), default=0,
+                        help="enable CV-Wally 2-bit BHT + BTB with 2^N entries (P12; default: 0, off)")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
@@ -376,6 +438,22 @@ def main():
         if count != 1:
             raise ValueError("expected one definition of IDIV_BITSPERCYCLE")
         config_changes["IDIV_BITSPERCYCLE"] = args.idiv_bits
+    if args.bpred_bits:
+        for pat, repl, name in (
+            (r"(^localparam logic BPRED_SUPPORTED\s*=\s*)0;", r"\g<1>1;", "BPRED_SUPPORTED"),
+            (r"(^localparam BPRED_TYPE\s*=\s*)`BP_\w+;", r"\g<1>`BP_TWOBIT;", "BPRED_TYPE"),
+            (r"(^localparam BPRED_SIZE\s*=\s*32'd)\d+;", rf"\g<1>{args.bpred_bits};", "BPRED_SIZE"),
+            (r"(^localparam BTB_SIZE\s*=\s*32'd)\d+;", rf"\g<1>{args.bpred_bits};", "BTB_SIZE"),
+            (r"(^localparam RAS_SIZE\s*=\s*32'd)\d+;", r"\g<1>4;", "RAS_SIZE"),
+        ):
+            config, count = re.subn(pat, repl, config, flags=re.MULTILINE)
+            if count != 1:
+                raise ValueError(f"expected one definition of {name}")
+        config_changes["BPRED_SUPPORTED"] = 1
+        config_changes["BPRED_TYPE"] = "BP_TWOBIT"
+        config_changes["BPRED_SIZE"] = args.bpred_bits
+        config_changes["BTB_SIZE"] = args.bpred_bits
+        config_changes["RAS_SIZE"] = 4
     config_path.write_text(config)
 
     # The minimal configuration has only counters 0..2. VCS rejects [2:3].
@@ -414,6 +492,14 @@ def main():
             "src/ieu/ieu.sv: export RequantBusyE to core hazard control",
             "src/hazard/hazard.sv: include RequantBusyE in StallECause and BPWrongE mask",
             "src/wally/wallypipelinedcore.sv: wire RequantBusyE from IEU to hazard unit",
+        ])
+    elif args.requant_pipe:
+        requant_mode = "round-bit-pipe"
+        apply_requant_pipe(output)
+        source_changes.extend([
+            "src/ieu/requant8.sv: two-stage E->M pipelined rounding-bit datapath (1-cycle issue, 2-cycle latency)",
+            "src/ieu/controller.sv: add RequantStallD (RequantActiveE & MatchDE) to StructuralStallD",
+            "src/ieu/datapath.sv: mux RequantResultM into IFResultWReg when RequantActiveM",
         ])
 
     prefetch = None
@@ -476,6 +562,7 @@ def main():
         "write_buffer": write_buffer,
         "dcache_ways": args.dcache_ways,
         "idiv_bits": args.idiv_bits,
+        "bpred_bits": args.bpred_bits,
         "built_from_source": args.workloads is None,
         "config_changes": config_changes,
         "source_changes": source_changes,

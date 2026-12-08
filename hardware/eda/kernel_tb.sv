@@ -108,11 +108,13 @@ module kernel_tb #(
   );
 
   // Latch the address phase only when the previous data phase completes.
+  logic oob_read;
   assign ready = wait_remaining == 0;
-  assign read_data = memory[word_index];
+  assign read_data = oob_read ? 64'd0 : memory[word_index];
   always @(posedge clk) begin
     if (reset) begin
       pending_write <= 0;
+      oob_read <= 0;
       word_index <= 0;
       wait_remaining <= 0;
     end else if (ready) begin
@@ -123,10 +125,19 @@ module kernel_tb #(
 
       pending_write <= transfer[1] && write_enable;
       if (transfer[1]) begin
-        if (address[55:16] != MemoryBase[55:16])
-          $fatal(1, "invalid AHB access address=%h", address);
-        word_index <= address[15:3];
+        if (address[55:16] != MemoryBase[55:16]) begin
+          // Branch predictors may speculatively fetch from an unmapped target before resolving.
+          if (protection[0] || write_enable)
+            $fatal(1, "invalid AHB access address=%h", address);
+          oob_read <= 1'b1;
+          word_index <= '0;
+        end else begin
+          oob_read <= 1'b0;
+          word_index <= address[15:3];
+        end
         wait_remaining <= wait_cycles;
+      end else begin
+        oob_read <= 1'b0;
       end
     end else wait_remaining <= wait_remaining - 1;
   end

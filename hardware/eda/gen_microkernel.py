@@ -75,8 +75,65 @@ def asm():
     L+=[f"ld {r}, {8*i}(sp)" for i,r in enumerate(SAVED)]
     L+=["addi sp, sp, 160", "ret", ".size project_r4_groups, .-project_r4_groups", ".option pop", ".popsection"]
     return L
+def step2(j, lookahead):
+    """One R=2 k-step at offset j (32B weights, 8B per activation row)."""
+    bw, bx = 32*j, 8*j
+    A2 = [["s0","s1"],["s2","s3"],["s4","s5"],["s6","s7"]]
+    q2 = lambda c, r, w: f".insn r 0x0b, 0, 0x20, {A2[c][r]}, t{r}, {w}"
+    L = [f"ld t3, {bw+8}({WP})", q2(0,0,"t2"), q2(0,1,"t2"),
+         f"ld t2, {bw+16}({WP})", q2(1,0,"t3"), q2(1,1,"t3"),
+         f"ld t3, {bw+24}({WP})", q2(2,0,"t2"), q2(2,1,"t2")]
+    if not lookahead:
+        return L + [q2(3,0,"t3"), q2(3,1,"t3")]
+    return L + [f"ld t2, {bw+32}({WP})",
+                q2(3,0,"t3"), f"ld t0, {bx+8}({AI})",
+                q2(3,1,"t3"), f"ld t1, {bx+8}(t4)"]
+
+def asm_r2():
+    """Hand-scheduled R=2 microkernel (P13): small tiles and R%4>=2 tails without xi copy."""
+    A2 = [["s0","s1"],["s2","s3"],["s4","s5"],["s6","s7"]]
+    S2 = [f"s{i}" for i in range(8)]
+    L = [".pushsection .text.project_r2_groups,\"ax\",@progbits", ".option push", ".option norvc",
+         ".balign 64", ".globl project_r2_groups", ".type project_r2_groups, @function", "project_r2_groups:",
+         "addi sp, sp, -96"]
+    L += [f"sd {r}, {8*i}(sp)" for i, r in enumerate(S2)]
+    # stack: 0..56 saved s0..s7; 64 = 8*(kb-1) (row rewind); 72 = unrolled weight bytes; 80 = rem weight bytes
+    L += [f"slli t5, {END}, 3", f"add t4, {AI}, t5",               # t4 = row 1 pointer (x0 + k)
+          f"addi {END}, {END}, -1",
+          f"slli t5, {END}, 3", "sd t5, 64(sp)",
+          f"slli {END}, {END}, 5",
+          f"andi t2, {END}, -{32*UNROLL}", "sd t2, 72(sp)",
+          f"sub t2, {END}, t2", "sd t2, 80(sp)",
+          "3:", f"ld {END}, 72(sp)"]
+    L += [f"lw {A2[c][0]}, {4*c}({BIAS})" for c in range(4)]
+    L += [f"add {END}, {END}, {WP}"]
+    L += [f"mv {A2[c][1]}, {A2[c][0]}" for c in range(4)]
+    L += [f"ld t2, 0({WP})", f"ld t0, 0({AI})", "ld t1, 0(t4)",
+          f"beq {WP}, {END}, 5f", "1:"]
+    for j in range(UNROLL):
+        L += step2(j, True)
+    L += [f"addi {WP}, {WP}, {32*UNROLL}", f"addi {AI}, {AI}, {8*UNROLL}", f"addi t4, t4, {8*UNROLL}",
+          f"bne {WP}, {END}, 1b",
+          "5:", f"ld {END}, 80(sp)", f"add {END}, {END}, {WP}", f"beq {WP}, {END}, 2f", "4:"]
+    L += step2(0, True) + [f"addi {WP}, {WP}, 32", f"addi {AI}, {AI}, 8", "addi t4, t4, 8",
+                           f"bne {WP}, {END}, 4b", "2:"]
+    L += step2(0, False)
+    L += [f"ld t{c}, {8*c}({PAR})" for c in range(4)] + [f"ld {END}, 64(sp)"]
+    for c in range(4):
+        for r in range(2):
+            L += [f".insn r 0x0b, 0, 0x21, {A2[c][r]}, {A2[c][r]}, t{c}"]
+    L += [f"add t5, {OUT}, {N}",
+          "packh s0, s0, s2", "packh s4, s4, s6", "packw s0, s0, s4", f"sw s0, 0({OUT})",
+          "packh s1, s1, s3", "packh s5, s5, s7", "packw s1, s1, s5", "sw s1, 0(t5)",
+          f"sub {AI}, {AI}, {END}", f"sub t4, t4, {END}",
+          f"addi {WP}, {WP}, 32", f"addi {BIAS}, {BIAS}, 16", f"addi {PAR}, {PAR}, 32", f"addi {OUT}, {OUT}, 4",
+          f"addi {G}, {G}, -1", f"bnez {G}, 3b"]
+    L += [f"ld {r}, {8*i}(sp)" for i, r in enumerate(S2)]
+    L += ["addi sp, sp, 96", "ret", ".size project_r2_groups, .-project_r2_groups", ".option pop", ".popsection"]
+    return L
+
 def block():
-    return "\n".join([BEGIN, '__asm__(R"ASM(', *asm(), ')ASM");', END_MARK])
+    return "\n".join([BEGIN, '__asm__(R"ASM(', *asm(), *asm_r2(), ')ASM");', END_MARK])
 
 
 def main():

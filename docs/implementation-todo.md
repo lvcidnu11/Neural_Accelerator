@@ -151,31 +151,45 @@ for full quantitative rationale:
 
 ### Suggestions after P9 (ranked by expected gain per effort)
 
-- [ ] **P12 — Small branch predictor**: the core is built with
-  `BPRED_SUPPORTED = 0`, so every taken branch is a 2-cycle flush. After P9,
-  556 taken branches still cost 1,112 cycles (2.3% at +0). Try CV-Wally's
-  smallest BTB/BHT setting, then compare its SAED32 area with the saving.
-  The software alternative is a deeper unroll in `gen_microkernel.py`
-  (`UNROLL = 8`), which costs I-cache bytes instead of area.
-- [ ] **P13 — Microkernel for the small tile and other row counts**: the
-  small tile (`2 × 192 × 8`) never reaches the R=4 path, so P9 gave it
-  nothing. Generate an R=2 variant with the same weight lookahead, and
-  route the `R % 4` tail of larger tiles through it.
-- [ ] **P14 — Hide `requant8` occupancy**: the two-cycle unit still costs
-  ~1,020 cycles. Interleave each row's `requant8` with independent `packh`
-  work in the generated epilogue so the busy cycle is filled.
+- [x] **P12 — Small branch predictor (evaluated, rejected)**: added
+  `prepare.py --bpred-bits {4,5,6,8,10}` (`BP_TWOBIT` + BTB). At 16–32 entries,
+  CV-Wally's untagged BTB/icpred aliases inside the 384-byte unrolled loop,
+  nearly doubling `bp_wrong` (`556 → 1,065`). At 256 entries (`bpred_bits = 8`),
+  `XP4-mk` gains only `+1.5%` (+0) / `+0.6%` (+3) cycles while SAED32 area
+  jumps `+36.2%` (`0.845 → 1.151 mm²`) and period worsens `+20.7%`
+  (`12.09 → 14.59 ns`). Keep `BPRED_SUPPORTED = 0` and software unrolling.
+  See [p12-p14-refinements.md](../hardware/eda/p12-p14-refinements.md).
+- [x] **P13 — Microkernel for the small tile and other row counts**: added
+  `project_r2_groups` in `gen_microkernel.py` (8 saved regs, direct row
+  pointers, no `xi` copy, `.option norvc`, 64-byte aligned, Zbkb epilogue) and
+  routed `R >= 2` / `R % 4 >= 2` tails in `linear_kernel.h`. `gen_microkernel.py
+  --check` and 24/24 edge-shape Verilator runs (`M=2,3,6,7,10,14` × `K=8..192`)
+  pass. Small-tile `XP4-mk` drops `1,424 → 1,353` cycles (`−5.0%` at +0,
+  `retired = 1,023 → 981`). See
+  [p12-p14-refinements.md](../hardware/eda/p12-p14-refinements.md).
+- [x] **P14 — Hide `requant8` occupancy**: implemented E→M pipelined `requant8`
+  ([requant8_pipe.sv](../hardware/eda/requant8_pipe.sv), `prepare.py --requant-pipe`)
+  with `RequantStallD` in `controller.sv` (same hazard model as `MDUStallD`).
+  6/6 `test_requant_pipeline.py` runs pass with `requant_busy=0`,
+  `requant_stall=0`. Large `XP4-mk` drops `48,697 → 47,671` (+0, **0.939 IPC**)
+  and `55,248 → 54,203` (+3). SAED32 (`ws26`): `0.8453 mm²` at `12.0906 ns`
+  (`82.71 MHz`), reaching **`576.4 µs`** (+0: `2.18×` / `1.67` Tput/mm²) and
+  **`655.4 µs`** (+3: `2.93×` / `2.25` Tput/mm² vs reference). See
+  [p12-p14-refinements.md](../hardware/eda/p12-p14-refinements.md).
 - [ ] **P15 — Re-synthesize every configuration with Zbkb**: only the full
-  configuration was mapped with Zbkb; the other PPA cells add the measured
-  0.0012 mm². Map the reference, stream-buffer and write-buffer cores so
-  the final tables use measured area throughout.
-- [ ] **P16 — End-to-end effect**: carry `XP4-mk` into the full DeiT-tiny
-  inference count (Spike retired instructions plus RTL CPI per layer) so the
-  report states the model-level speedup, not only the tile speedup.
-- [ ] **Housekeeping — pin the CV-Wally checkout**: `hardware/cvw/` is a
-  local clone (ignored by this repository) whose `HEAD` carries a local
-  prototype commit on top of `084f2c2`. Record the base revision and the
-  RTL edits as a patch under `hardware/eda/` so reviewers can rebuild
-  without the clone.
+  configuration and `idiv=1` reference were mapped with Zbkb; map the
+  stream-buffer and write-buffer cores if full measured Zbkb tables are needed.
+- [x] **P16 — End-to-end effect**: ran full 12-block DeiT-Tiny `XP4-mk` (+ Zbkb
+  + P13) in Spike (`build.py` / `profile_spike.py --packed-mk`). All 14 stage
+  hashes and 1,000 logits match (`top1 = 38`). Retired instructions drop to
+  **`422,319,950`** (`−14.11%` vs `XP2`, `−49.13%` vs `X2`, **`21.58×`** vs
+  `B0`, **2.97 useful MACs/inst**). Also surfaced 3.29M LayerNorm/Softmax
+  divides, showing `IDIV_BITSPERCYCLE = 2` is better end-to-end than `1`.
+  See [xp4-mk.json](../results/packed-inference-2026-12-08/xp4-mk.json).
+- [x] **Housekeeping — pin the CV-Wally checkout**: exported and verified
+  [cvw-qmac-integration.patch](../hardware/eda/cvw-qmac-integration.patch)
+  on top of upstream CV-Wally commit `2f82f001139358be7646e910ff6fa2a140bed620`
+  and documented reproduction in [hardware/eda/README.md](../hardware/eda/README.md#reproduce).
 
 ## 5. Package the submission
 

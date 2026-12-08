@@ -18,17 +18,19 @@ def main():
     parser.add_argument('--inline-linear',action='store_true');parser.add_argument('--hoist-tpu',action='store_true')
     parser.add_argument('--packed',action='store_true');parser.add_argument('--packed-tuned',action='store_true')
     parser.add_argument('--packed-rows',type=int,choices=[2,3,4],default=2)
-    parser.add_argument('--packed-wide',action='store_true');a=parser.parse_args()
+    parser.add_argument('--packed-wide',action='store_true')
+    parser.add_argument('--packed-mk',action='store_true');a=parser.parse_args()
     if a.scalar_baseline and a.tpu: parser.error('--scalar-baseline and --tpu are mutually exclusive')
     if a.hoist_tpu and not a.tpu: parser.error('--hoist-tpu requires --tpu')
     if a.packed_rows != 2 and not a.packed: parser.error('--packed-rows requires --packed')
+    if a.packed_mk and not a.packed: parser.error('--packed-mk requires --packed')
     suffix=('-inline' if a.inline_linear else '')+('-hoist' if a.hoist_tpu else '')
-    suffix+=('-packed' if a.packed else '')+('-tuned' if a.packed_tuned else '')+('-wide' if a.packed_wide else '')
+    suffix+=('-packed' if a.packed else '')+('-tuned' if a.packed_tuned else '')+('-wide' if a.packed_wide else '')+('-mk' if a.packed_mk else '')
     if a.packed_rows != 2: suffix+=f'-r{a.packed_rows}'
     OUT=B/('riscv'+('-scalar' if a.scalar_baseline else ('-tpu' if a.tpu else ''))+suffix);ELF=OUT/'program.elf'
 
     symbols={p[2]:int(p[0],16) for line in subprocess.check_output(['riscv64-elf-nm',str(ELF)],text=True).splitlines() if len(p:=line.split())==3}
-    base=['spike','--isa=RV64IMC','-m32']
+    base=['spike','--isa=' + ('RV64IMC_zbkb' if a.packed_mk else 'RV64IMC'),'-m32']
     if not a.scalar_baseline: base+=['--extlib='+str(ROOT.parent/'tflm-linear/build/libqmac8.dylib'),'--extension=xqmac8']
     if a.tpu: base+=['--extlib='+str(ROOT.parent/'tpu-spike/build/libtpu.dylib'),'--extension=xtpu']
     fields=['nodes_checked','blocks_checked','outputs_checked','arena_used','top1','failure_stage','failed_node','expected_stage_hash','actual_stage_hash']

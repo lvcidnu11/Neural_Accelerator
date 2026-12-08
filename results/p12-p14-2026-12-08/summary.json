@@ -1,0 +1,98 @@
+{
+  "experiment": "P12 (branch predictor ablation), P13 (R=2 microkernel), P14 (E->M pipelined requant8), and P16 (end-to-end DeiT-Tiny XP4-mk)",
+  "date": "2026-12-08",
+  "p14_requant_pipe": {
+    "hardware_change": "prepare.py --requant-pipe stages requant8_pipe.sv (stage E: 32x32 multiply + param validation; stage M: shift/round/saturate; RequantStallD = RequantActiveE & MatchDE in controller.sv; RequantResultM muxed into IFResultWReg in datapath.sv).",
+    "verification": {
+      "test_requant_pipeline_py": "6/6 pass (none, icache, both x wait=0,3; requant_busy=0, requant_stall=0, M-stage forward assertion active)",
+      "full_core_verilator": "all small and large tile workloads pass at +0 and +3 wait"
+    },
+    "large_tile_cycles_on_full_idiv1_p7": {
+      "XP4-mk_before_p13": {"+0": 47671, "+3": 54203, "delta_vs_2cycle": {"+0": -1026, "+3": -1045}},
+      "XP4-zbkb-nc": {"+0": 59727, "+3": 65464, "delta_vs_2cycle": {"+0": -527, "+3": -516}},
+      "XP4-tuned": {"+0": 62411, "+3": 69477, "delta_vs_2cycle": {"+0": -559, "+3": -253}}
+    }
+  },
+  "p13_r2_microkernel": {
+    "software_change": "gen_microkernel.py emits project_r2_groups (.option norvc, 64B aligned, double-buffered weights, activation lookahead, 4x unroll, Zbkb packh/packw + sw epilogue, 8 saved regs s0-s7, zero xi copy); linear_kernel.h routes R>=2 / R%4>=2 tails through it under PROJECT_PACKED_ASM_R4.",
+    "verification": {
+      "gen_microkernel_check": "PASS",
+      "edge_shapes": "24/24 pass (12 shapes: M=2,3,6,7,10,14 x K=8..192 x wait=0,3)"
+    },
+    "small_tile_xp4_mk_cycles": {
+      "before_p13": {"+0": 1424, "+3": 2561, "retired": 1023, "bp_wrong": 36},
+      "after_p13": {"+0": 1353, "+3": 2588, "retired": 981, "bp_wrong": 23}
+    }
+  },
+  "p12_branch_predictor": {
+    "hardware_change": "prepare.py --bpred-bits {0,4,5,6,8,10} sets BPRED_SUPPORTED=1, BPRED_TYPE=BP_TWOBIT, BPRED_SIZE=BTB_SIZE=N, RAS_SIZE=4.",
+    "verdict": "REJECTED: untagged BTB/icpred aliases at 16-32 entries (bpred_bits=4,5 doubles bp_wrong from 556 to 1065/936); at 256 entries (bpred_bits=8), it saves only 0.6-1.5% cycles on XP4-mk while adding +36.2% cell area (+305.7k um^2) and lengthening clock period by +20.7% (12.09 -> 14.59 ns).",
+    "large_tile_xp4_mk_cycles": {
+      "bpred_0": {"+0": 48775, "+3": 57117, "bp_wrong": 556},
+      "bpred_4": {"+0": 49802, "+3": 58196, "bp_wrong": 1065},
+      "bpred_5": {"+0": 49544, "+3": 57973, "bp_wrong": 936},
+      "bpred_8": {"+0": 48041, "+3": 56771, "bp_wrong": 190},
+      "bpred_10": {"+0": 48021, "+3": 56780, "bp_wrong": 181}
+    }
+  },
+  "saed32_synthesis": {
+    "library": "SAED32 RVT TT (1.05 V, 25 C) + SAED32 SRAM TT, 2.0 ns clock constraint, ws26",
+    "bundles_ws26": "~/Neural_Accelerator/p12p14-dc-2026-12-08",
+    "p14_full": {
+      "config": "full + zbkb, requant-pipe, idiv=1, reg_issue=1, bpred=0",
+      "mapped_cell_area_um2": 845333.798352,
+      "period_estimate_ns": 12.0906,
+      "freq_mhz": 82.71,
+      "sram_macros": 32,
+      "critical_path": "core/lsu/bus.passthrough.sb/age_reg[5][3] -> core/lsu/bus.passthrough.sb/data_reg[0][6][16]",
+      "report_sha256": {
+        "area.rpt": "c0c58b64afd7ccb44e79a8a6381e07ff76145b5ee4c982ccf1250769d310c4e7",
+        "clocks.rpt": "f8a863e7712e250da1d8e45f6409b912fb143aad9e2bba9a7d71df1e14996088",
+        "constraints.rpt": "83474f9d75fb94b49bd22ddefadf77360cdebdac82968310ae26b5a0e370ed26",
+        "elaboration.rpt": "64060cfb5ac5d12a102eeb74aa3ee67188e8821902d9fde9448b8589e5515c8a",
+        "register_timing.rpt": "e7f04be8c291d7222c5b59aed19a456ca8a0d22e81df04c4c95644f784d80857",
+        "timing.rpt": "16b36ab33640466a613b8ab443cf1e8da960510d6c6446ea131a27e8ab698336"
+      }
+    },
+    "p14_bp8_full": {
+      "config": "full + zbkb, requant-pipe, idiv=1, reg_issue=1, bpred_bits=8",
+      "mapped_cell_area_um2": 1151022.782061,
+      "period_estimate_ns": 14.5879,
+      "freq_mhz": 68.55,
+      "sram_macros": 32,
+      "critical_path": "core/ieu/c/Rs1EReg/q_reg[0] -> core/lsu/bus.passthrough.lc/hdata_reg[17]",
+      "report_sha256": {
+        "area.rpt": "687dadddb1f4746ec447aab50148b4adabbbb518e907c911063fa2fb08688534",
+        "clocks.rpt": "73979700eb21e0cbb34281bd8acf62025f8ad29a24907f2574b77bb82b1eb2d0",
+        "constraints.rpt": "67de3460bafcd17eeb8e0db4eec8e71213a65547984a2ee6b20ebad1405db7e1",
+        "elaboration.rpt": "889fbab8bff546e0b953a39e61158a3dc49869aefe156c9372105eb11c7deffc",
+        "register_timing.rpt": "d2d45ba8cff4a543663ecc76bbb3c02f82a77524c4bdb1dedff7c65cf8626e35",
+        "timing.rpt": "03a27e674d4968e0a4a2eb4f56c7ddec7f52f8cf759b74d5121d321f666ab1a9"
+      }
+    },
+    "p14_ref": {
+      "config": "icache, requant-pipe, zbkb, idiv=1",
+      "mapped_cell_area_um2": 650381.322314,
+      "period_estimate_ns": 12.1202,
+      "freq_mhz": 82.51,
+      "sram_macros": 24,
+      "critical_path": "core/ieu/c/RdMReg/q_reg[4] -> core/mdu.mdu/mul/PP1Reg/q_reg[112]",
+      "report_sha256": {
+        "area.rpt": "137ab3f29bfc3367c9632edd1dae564549d4bbbaabeb2332b75f686376e4a0b4",
+        "clocks.rpt": "eda697084303956997bf169ea7c346ec22d87bf1ac8b2fb63c48f0feba917f8d",
+        "constraints.rpt": "b31469efc932cf8da23744e1c143c0548f3a256ba2bc175e2e65ebeeea0eb859",
+        "elaboration.rpt": "7a792a9e7bc501209415cf2b884d16ab097db4d480c55d992865f4785f3b3af9",
+        "register_timing.rpt": "2f38d5550a5072c2c61ddf03c52a3b7af42877ed33e56107f841068af9e95818",
+        "timing.rpt": "156702f9fd7f66b68414fd7de2ec3b251eeed5556f685a434746b488a865c7ca"
+      }
+    }
+  },
+  "p16_full_deit_tiny_spike": {
+    "manifest": "results/packed-inference-2026-12-08/xp4-mk.json",
+    "retired": 422319950,
+    "xp2_retired": 491691242,
+    "x2_retired": 830264926,
+    "b0_retired": 9115503491,
+    "useful_mac_per_inst": 2.9686
+  }
+}

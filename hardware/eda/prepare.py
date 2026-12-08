@@ -130,7 +130,7 @@ LSU_PASSTHROUGH_PREFETCH = """      logic [1:0] BusRW, SbBusRW, SbHTRANS;  // No
 
       // Project stream prefetch buffer: answers sequential loads without a bus
       // transfer and prefetches while the LSU port is idle.
-      stream_prefetch #(.PA_BITS(P.PA_BITS), .XLEN(P.XLEN), .STREAMS(`SB_STREAMS), .DEPTH(`SB_DEPTH), .RAMP(`SB_RAMP)) sb(
+      stream_prefetch #(.PA_BITS(P.PA_BITS), .XLEN(P.XLEN), .STREAMS(`SB_STREAMS), .DEPTH(`SB_DEPTH), .RAMP(`SB_RAMP), .REG_ISSUE(`SB_REG_ISSUE)) sb(
         .clk, .reset, .BusRW, .BusCommitted(BusCommittedM), .Stall(GatedStallW), .PAdr(PAdrM),
         .DemandData(FetchBuffer),
         .Hit(SbHit), .HitData(SbData), .DemandBusRW(SbBusRW), .PrefetchStall(SbStall), .IssueEn(1'b1), .PrefetchAdr(),
@@ -168,7 +168,7 @@ LSU_PASSTHROUGH_PREFETCH_LC = """      logic [1:0] BusRW, SbInRW, SbBusRW, SbHTR
       // transfer and prefetches while the LSU port is idle. Loads to cacheable
       // memory read the whole 64-bit word (HSIZE=3) so the buffered word is
       // defined on every AHB byte lane.
-      stream_prefetch #(.PA_BITS(P.PA_BITS), .XLEN(P.XLEN), .STREAMS(`SB_STREAMS), .DEPTH(`SB_DEPTH), .RAMP(`SB_RAMP)) sb(
+      stream_prefetch #(.PA_BITS(P.PA_BITS), .XLEN(P.XLEN), .STREAMS(`SB_STREAMS), .DEPTH(`SB_DEPTH), .RAMP(`SB_RAMP), .REG_ISSUE(`SB_REG_ISSUE)) sb(
         .clk, .reset, .BusRW(SbInRW), .BusCommitted(BusCommittedM), .Stall(GatedStallW), .PAdr(PAdrM),
         .DemandData(FetchBuffer),
         .Hit(SbHit), .HitData(SbData), .DemandBusRW(SbBusRW), .PrefetchStall(SbStall), .IssueEn(1'b1), .PrefetchAdr(),
@@ -237,7 +237,7 @@ def wb_block(load_cache: bool) -> str:
 
 
 def apply_stream_prefetch(output: Path, streams: int, depth: int, ramp: int, lc_sets: int = 0,
-                          wb_depth: int = 0):
+                          wb_depth: int = 0, reg_issue: bool = False):
     shutil.copyfile(HERE / "stream_prefetch.sv", output / "src/lsu/stream_prefetch.sv")
     lsu = output / "src/lsu/lsu.sv"
     if lc_sets:
@@ -256,7 +256,8 @@ def apply_stream_prefetch(output: Path, streams: int, depth: int, ramp: int, lc_
         (f"`ifndef WB_DEPTH\n`define WB_DEPTH {wb_depth}\n`endif\n" if wb_depth else "") +
         f"`ifndef SB_STREAMS\n`define SB_STREAMS {streams}\n`endif\n"
         f"`ifndef SB_DEPTH\n`define SB_DEPTH {depth}\n`endif\n"
-        f"`ifndef SB_RAMP\n`define SB_RAMP {ramp}\n`endif\n" + text
+        f"`ifndef SB_RAMP\n`define SB_RAMP {ramp}\n`endif\n"
+        f"`ifndef SB_REG_ISSUE\n`define SB_REG_ISSUE {1 if reg_issue else 0}\n`endif\n" + text
     )
 
 
@@ -283,6 +284,8 @@ def main():
                         help="64-bit words per prefetch stream (default: 8)")
     parser.add_argument("--sb-ramp", type=int, default=1,
                         help="initial prefetch degree of a new stream (default: 1)")
+    parser.add_argument("--sb-reg-issue", action="store_true",
+                        help="register the stream buffer prefetch candidate (P7 timing relief)")
     parser.add_argument("--write-buffer", type=int, choices=(0, 2, 4, 8), default=0,
                         help="add a posted write buffer with this many entries "
                              "(requires --stream-prefetch; default: 0, off)")
@@ -291,6 +294,8 @@ def main():
                              "(32: 4 KiB, 64: 8 KiB; requires --stream-prefetch; default: 0, off)")
     parser.add_argument("--zbkb", action="store_true",
                         help="enable CV-Wally's Zbkb bit-manipulation unit (packh/packw for the P8 epilogue)")
+    parser.add_argument("--idiv-bits", type=int, choices=(1, 2, 4), default=4,
+                        help="integer divider bits per cycle in config.vh (P1 timing relief; default: 4)")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
@@ -363,6 +368,14 @@ def main():
         if count != 1:
             raise ValueError("expected one definition of ZBKB_SUPPORTED")
         config_changes["ZBKB_SUPPORTED"] = 1
+    if args.idiv_bits != 4:
+        config, count = re.subn(
+            r"(^localparam IDIV_BITSPERCYCLE\s*=\s*32'd)\d+;",
+            rf"\g<1>{args.idiv_bits};", config, flags=re.MULTILINE,
+        )
+        if count != 1:
+            raise ValueError("expected one definition of IDIV_BITSPERCYCLE")
+        config_changes["IDIV_BITSPERCYCLE"] = args.idiv_bits
     config_path.write_text(config)
 
     # The minimal configuration has only counters 0..2. VCS rejects [2:3].
@@ -405,13 +418,13 @@ def main():
 
     prefetch = None
     load_cache = None
-    if (args.load_cache_sets or args.write_buffer) and not args.stream_prefetch:
-        parser.error("--load-cache-sets and --write-buffer require --stream-prefetch")
+    if (args.load_cache_sets or args.write_buffer or args.sb_reg_issue) and not args.stream_prefetch:
+        parser.error("--load-cache-sets, --write-buffer, and --sb-reg-issue require --stream-prefetch")
     if args.stream_prefetch:
         apply_stream_prefetch(output, args.sb_streams, args.sb_depth, args.sb_ramp, args.load_cache_sets,
-                              args.write_buffer)
+                              args.write_buffer, args.sb_reg_issue)
         prefetch = {"streams": args.sb_streams, "depth_words": args.sb_depth,
-                    "initial_degree": args.sb_ramp}
+                    "initial_degree": args.sb_ramp, "reg_issue": args.sb_reg_issue}
         source_changes.extend([
             "src/lsu/stream_prefetch.sv: multi-stream sequential prefetch buffer",
             "src/lsu/lsu.sv: route the no-D-cache bus path through stream_prefetch",
@@ -462,6 +475,7 @@ def main():
         "load_cache": load_cache,
         "write_buffer": write_buffer,
         "dcache_ways": args.dcache_ways,
+        "idiv_bits": args.idiv_bits,
         "built_from_source": args.workloads is None,
         "config_changes": config_changes,
         "source_changes": source_changes,

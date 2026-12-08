@@ -1,0 +1,153 @@
+{
+  "experiment": "P1 + P7: Divider critical-path relief (IDIV_BITSPERCYCLE) and registered stream-buffer prefetch candidate",
+  "date": "2026-12-08",
+  "hardware_changes": {
+    "P1": "prepare.py --idiv-bits {1,2,4} sets IDIV_BITSPERCYCLE in config/rv64imc/config.vh (CV-Wally's native restoring divider parameter, no RTL edits).",
+    "P7": "stream_prefetch.sv: replace 53-bit page-crossing adder with 9-bit intra-page adder + carry bit, and add REG_ISSUE=1 (--sb-reg-issue) to register the prefetch candidate (cand_v, cand_s, cand_a) one cycle ahead so HTRANS/HADDR and write_buffer hazard checks start from flip-flops. consume keeps head[s]+depth[s] invariant and only lowers depth[s] / raises limit[s], so cand_v invalidates only on issue or alloc."
+  },
+  "verification": {
+    "random_coherence_unit_tests": {
+      "test_stream_prefetch_reg_issue_1": "24/24 pass (100k ops each, 4 configs x 2 waits x 3 seeds, with stale-candidate assertion)",
+      "test_stream_prefetch_reg_issue_0": "24/24 pass (100k ops each)",
+      "test_write_buffer_reg_issue_1": "18/18 pass (100k ops each, depths 2/4/8 x 2 waits x 3 seeds, with stale-candidate assertion)",
+      "test_write_buffer_reg_issue_0": "18/18 pass (100k ops each)"
+    },
+    "full_core_verilator": {
+      "small_tile_baseline_and_custom": "all pass (B1 matches reference; baseline traps on X1/X2; custom passes B1/X1/X2/XP4-tuned/XP4-zbkb-nc/XP4-mk at +0 and +3)",
+      "large_tile_custom": "all pass (B1/X1/X2/XP4-tuned/XP4-zbkb-nc/XP4-mk at +0 and +3)",
+      "idiv1_vs_idiv2_vs_idiv4_roi_cycles": "byte-for-byte identical ROI cycles on all workloads (0 integer divides in ROI)"
+    }
+  },
+  "saed32_synthesis": {
+    "library": "SAED32 RVT TT (1.05 V, 25 C) + SAED32 SRAM TT, 2.0 ns clock constraint, ws26",
+    "bundles_ws26": "~/Neural_Accelerator/p1p7-dc-2026-12-08",
+    "reference_baseline_before": {
+      "config": "icache, 2-cycle requant8, idiv=4",
+      "mapped_cell_area_um2": 648531.0,
+      "period_estimate_ns": 13.6628,
+      "freq_mhz": 73.19,
+      "sram_macros": 24,
+      "critical_path": "mdu.div"
+    },
+    "full_zbkb_before": {
+      "config": "icache, 2-cycle requant8, sb(6x8), lc(2 KiB), wb(4), zbkb, idiv=4, reg_issue=0",
+      "mapped_cell_area_um2": 844443.786041,
+      "div_area_um2": 15095.8995,
+      "sb_area_um2": 71258.6751,
+      "period_estimate_ns": 13.65,
+      "freq_mhz": 73.26,
+      "sram_macros": 32,
+      "critical_path": "mdu.div wreg q_reg[34] -> q_reg[2]"
+    },
+    "idiv2_full": {
+      "config": "full + zbkb, idiv=2, reg_issue=0",
+      "mapped_cell_area_um2": 842526.523643,
+      "div_area_um2": 12010.5914,
+      "sb_area_um2": 72821.6606,
+      "period_estimate_ns": 13.6392,
+      "freq_mhz": 73.32,
+      "sram_macros": 32,
+      "critical_path": "core/lsu/bus.passthrough.sb/depth_reg[5][0] -> core/ebu.ebu/ebufsmarb/BeatCounter/cntrflop/q_reg[2]",
+      "report_sha256": {
+        "area.rpt": "4fd64df82e8c2e2903447a0eb6add4c27a6309ca3fb5725c1c5e28b26941e21a",
+        "clocks.rpt": "cd2586b21e2ce89e052b55564c1985f2671f8c05b8a83ad9c207083ac17f660e",
+        "constraints.rpt": "fc3980da6fe1b948e5cfa042032cb498482d71c88776ad8ad5dd30acd93c3310",
+        "elaboration.rpt": "da60e654b5c815dab70b6ef6f03c632ab62eb3d107b015a445dd0af4e2d7f138",
+        "register_timing.rpt": "d9a13dff8dfdaf90084ee6b7c3ad1db8f9dd3283b009d1fb9b02200df539dfb6",
+        "timing.rpt": "a3f1d3298a9069bc51e5fd14348b528d82305e253f2ac73f7d1ab38115369549"
+      }
+    },
+    "idiv2_p7_full": {
+      "config": "full + zbkb, idiv=2, reg_issue=1",
+      "mapped_cell_area_um2": 848203.084023,
+      "div_area_um2": 12061.9285,
+      "sb_area_um2": 74759.2545,
+      "period_estimate_ns": 12.4003,
+      "freq_mhz": 80.64,
+      "sram_macros": 32,
+      "critical_path": "core/lsu/bus.passthrough.sb/age_reg[0][1] -> core/lsu/bus.passthrough.sb/data_reg[0][3][47]",
+      "report_sha256": {
+        "area.rpt": "fa9eedf940d8164507517cd7e924c571129a8ea7664306b3e18902569bc2473e",
+        "clocks.rpt": "f5450606c47dd02a9209d7f92c21ed1be0fd7bcd4d232aefd931ade2150b0e78",
+        "constraints.rpt": "281eb4f0346cf4bfaafb316829cb3c2b3698a599ee62aba181c342dd85919848",
+        "elaboration.rpt": "81ca1dd124d5bd15ff73031190ea1be66c9823f29bdcf11acf4d56826e1a65dd",
+        "register_timing.rpt": "0a1584e38856114fb75d66309345edb0ce6d8f29bd6df2eda7a8cf7c2e881259",
+        "timing.rpt": "71c3d83b889a3ba86c4d00abc5b683bbf37a82a6fbe5b06613f505dccd92986a"
+      }
+    },
+    "idiv1_p7_full": {
+      "config": "full + zbkb, idiv=1, reg_issue=1",
+      "mapped_cell_area_um2": 843678.812674,
+      "div_area_um2": 9278.5434,
+      "sb_area_um2": 73658.811,
+      "period_estimate_ns": 12.1443,
+      "freq_mhz": 82.34,
+      "sram_macros": 32,
+      "critical_path": "core/ifu/Spill.spill/CurrState_reg[0] -> core/ifu/bus.icache.icache/vict.cacheLRU/CurrLRUReg/q_reg[2] (tied with core/ieu/c/RdMReg/q_reg[0] -> core/mdu.mdu/mul/PP1Reg/q_reg[107])",
+      "report_sha256": {
+        "area.rpt": "f32f23a428b77976feb87191568a1552d5a4068c73571ed7421abd888d4f88c7",
+        "clocks.rpt": "46882b09d2d5e6f799f8b06e2a881cfdb9c686da92432fd0bb9f39ce642b2a2e",
+        "constraints.rpt": "d342f6d0795b2081d76e69346cb3dbbfa780696de2c44451cd187e2a0c0eb7b7",
+        "elaboration.rpt": "a6a7b041b04242bafebd7a3ad681ef5349a4a18ab8de955a42260819bdbe12b2",
+        "register_timing.rpt": "e60d4b65220d61bba20d05c77821eabdfb4f05b74715912a32ca92c656205ebd",
+        "timing.rpt": "cc0eaf401f088bd01d1f6313d6a2db12b263650f13cdcbdb914d8b1bb60e4882"
+      }
+    },
+    "idiv1_ref": {
+      "config": "icache, 2-cycle requant8, zbkb, idiv=1",
+      "mapped_cell_area_um2": 649777.221993,
+      "div_area_um2": 8956.0347,
+      "period_estimate_ns": 12.0046,
+      "freq_mhz": 83.30,
+      "sram_macros": 24,
+      "critical_path": "core/ieu/c/Rs1EReg/q_reg[3] -> core/mdu.mdu/mul/PP1Reg/q_reg[118]",
+      "report_sha256": {
+        "area.rpt": "ca5da6d1f0d89cd497f2772749a5d5b44e95fea3fa9b5c8848ed092504094c7f",
+        "clocks.rpt": "6d63c2d9ea0a86a294ed7c0c45c3aa633608aee4de8af88aa621659bc69aa485",
+        "constraints.rpt": "15b53b3049dcef8e7a5b81acf0538a0d9b9947fceea87122371cf5f3caf9ce49",
+        "elaboration.rpt": "929fe2a62d6f0c6b3b9f693458c9dde6a1d8284b7856bc4cb40cab05b6a33d73",
+        "register_timing.rpt": "d7326f63ba81b74be66a8e9baa459eaa6229a7c32202b597f2e4cf090d395291",
+        "timing.rpt": "b641006edc48d9bf0945c24d73156dcefc9ee6b2050020e164f44b8b547774c0"
+      }
+    }
+  },
+  "results_cycles_large": {
+    "full_zbkb_before": {
+      "B1": {"+0": 1369937, "+3": 1382229},
+      "X1": {"+0": 186516, "+3": 196649},
+      "X2": {"+0": 160300, "+3": 170283},
+      "XP4-tuned": {"+0": 62863, "+3": 68938},
+      "XP4-zbkb-nc": {"+0": 60111, "+3": 65577},
+      "XP4-mk": {"+0": 48299, "+3": 53940}
+    },
+    "idiv1_p7_full": {
+      "B1": {"+0": 1370000, "+3": 1381741},
+      "X1": {"+0": 186376, "+3": 196530},
+      "X2": {"+0": 160399, "+3": 171126},
+      "XP4-tuned": {"+0": 62970, "+3": 69730},
+      "XP4-zbkb-nc": {"+0": 60254, "+3": 65980},
+      "XP4-mk": {"+0": 48697, "+3": 55248}
+    },
+    "idiv1_ref": {
+      "X2": {"+0": 227002, "+3": 334009},
+      "XP4-tuned": {"+0": 91946, "+3": 140480},
+      "XP4-zbkb-nc": {"+0": 86985, "+3": 130818},
+      "XP4-mk": {"+0": 76039, "+3": 119422}
+    }
+  },
+  "results_cycles_small": {
+    "idiv1_p7_full": {
+      "B1": {"+0": 22334, "+3": 23255},
+      "X1": {"+0": 3783, "+3": 4861},
+      "X2": {"+0": 3497, "+3": 4403},
+      "XP4-tuned": {"+0": 1417, "+3": 2621},
+      "XP4-zbkb-nc": {"+0": 1459, "+3": 2676},
+      "XP4-mk": {"+0": 1424, "+3": 2561}
+    },
+    "idiv1_ref": {
+      "B1": {"+0": 30401, "+3": 43235},
+      "X1": {"+0": 5173, "+3": 7987},
+      "X2": {"+0": 4873, "+3": 7561}
+    }
+  }
+}

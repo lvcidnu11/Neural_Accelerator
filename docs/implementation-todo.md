@@ -77,9 +77,14 @@ directions.
 See [development-log.md](development-log.md#next-optimization-suggestions-ranked-by-effort-vs-speeduparea-gain)
 for full quantitative rationale:
 
-- [ ] **P1 — Divider critical-path relief**: test `IDIV_BITSPERCYCLE = 2` (or `1`)
-  in SAED32 synthesis to remove `mdu.div` (`13.66 ns`) from the critical path
-  without changing inference cycle counts.
+- [x] **P1 — Divider critical-path relief**: added `prepare.py --idiv-bits {1,2,4}`
+  to set `IDIV_BITSPERCYCLE` in `config.vh` (zero ROI cycle change; all small
+  and large workloads match). In SAED32 synthesis, `IDIV_BITSPERCYCLE = 1`
+  cuts `mdu.div` area by 38.5% (`15,096 → 9,279 µm²`) and lowers the compact
+  reference period from `13.66 → 12.00 ns` (`83.3 MHz`, `+13.8%` faster,
+  critical path now in `mdu.mul`). On the full configuration, P1 alone is
+  masked by P7 (`13.64 ns` in `sb/depth_reg → EBU`). See
+  [p1-p7-timing.md](../hardware/eda/p1-p7-timing.md).
 - [x] **P2 — 32-bit `sw` packed epilogue** (`PROJECT_PACKED_SW_EPILOGUE`):
   output write beats 1,627 → 660 on large `XP4`. With layout controlled
   (`-nc` builds), it is 1.02–1.12× faster on every core. The full
@@ -130,9 +135,17 @@ for full quantitative rationale:
   0.013 mm². Large `XP4-tuned` with stream buffer + 2 KiB load cache: 76,762 →
   68,938 cycles at +3 wait, 65,487 → 62,863 at +0. See
   [write-buffer.md](../hardware/eda/write-buffer.md).
-- [ ] **P7 — Register the prefetch issue decision**: the stream buffer → EBU
-  path (13.69–13.94 ns) is now level with `mdu.div`. It becomes critical once
-  P1 shortens the divider.
+- [x] **P7 — Register the prefetch issue decision**: added `REG_ISSUE = 1`
+  (`prepare.py --sb-reg-issue`) and a 9-bit intra-page offset adder in
+  `stream_prefetch.sv`; `cand_v` only invalidates on `issue`/`alloc`
+  (`consume` keeps `head+depth` invariant). All 42 random coherence tests
+  pass with a stale-candidate assertion. Paired with P1 (`IDIV_BITSPERCYCLE = 1`)
+  on the full + Zbkb core, SAED32 period drops `13.65 → 12.14 ns` (`+12.4%`
+  clock, `82.34 MHz`, critical path now in native `ifu/Spill` and `mdu.mul`)
+  while area shrinks slightly (`0.8444 → 0.8437 mm²`). Large `XP4-mk` reaches
+  `591.4 µs` (+0: `2.12×` / `1.63` Tput/mm²) and `671.0 µs` (+3: `2.86×` /
+  `2.20` Tput/mm² against the reference). See
+  [p1-p7-timing.md](../hardware/eda/p1-p7-timing.md).
 - [ ] **P4 — Word-write (`SRAM1RW64x32`) D-cache/scratchpad banking**: pair P2's
   word-aligned stores with `64×32` macros to cut D-cache macro count by ~70%.
 

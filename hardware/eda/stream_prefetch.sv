@@ -31,7 +31,8 @@ module stream_prefetch #(
   parameter int XLEN    = 64,
   parameter int STREAMS = 8,
   parameter int DEPTH   = 8,         // words per stream, power of two
-  parameter int RAMP    = 1          // initial prefetch degree of a new stream (< DEPTH)
+  parameter int RAMP    = 1,         // initial prefetch degree of a new stream (< DEPTH)
+  parameter bit REG_ISSUE = 0        // 1: register the prefetch candidate to shorten the EBU issue path
 ) (
   input  logic               clk, reset,
   // demand side, M stage
@@ -127,21 +128,59 @@ module stream_prefetch #(
   // ---------------------------------------------------------------- prefetch issue
   logic fill_done;
   assign fill_done = pf_busy && HREADY;
-  logic          issue, can_issue;
-  logic [LS-1:0] issue_s;
+  logic          issue, can_issue, sel_v;
+  logic [LS-1:0] issue_s, sel_s;
   logic [LD:0]   best;
-  logic [WA-1:0] nxt [STREAMS];              // next word to prefetch
+  logic [9:0]    page_off [STREAMS];         // 9-bit word offset + 4 KiB page-cross bit
   always_comb begin
-    can_issue = 1'b0; issue_s = '0; best = '1;
-    for (int s = 0; s < STREAMS; s++) nxt[s] = head[s] + WA'(depth[s]);
+    sel_v = 1'b0; sel_s = '0; best = '1;
+    for (int s = 0; s < STREAMS; s++)
+      page_off[s] = {1'b0, head[s][8:0]} + 10'(depth[s]);
     for (int s = STREAMS-1; s >= 0; s--)
-      // stay inside the 4 KiB page of the head word
-      if (sv[s] && nxt[s][WA-1:9] == head[s][WA-1:9] && depth[s] < limit[s] && depth[s] <= best) begin
-        can_issue = 1'b1; issue_s = LS'(s); best = depth[s];
+      // stay inside the 4 KiB page of the head word (bit 9 == 0)
+      if (sv[s] && !page_off[s][9] && depth[s] < limit[s] && depth[s] <= best) begin
+        sel_v = 1'b1; sel_s = LS'(s); best = depth[s];
       end
   end
-  logic [WA-1:0] issue_a;
-  assign issue_a = nxt[issue_s];
+  logic [WA-1:0] sel_a, issue_a;
+  assign sel_a = {head[sel_s][WA-1:9], page_off[sel_s][8:0]};
+
+  if (REG_ISSUE) begin : gen_reg_issue
+    // Pipeline candidate selection by one cycle so HTRANS/HADDR and write_buffer
+    // hazard checks start from flip-flops instead of the stream-select chain.
+    logic          cand_v;
+    logic [LS-1:0] cand_s;
+    logic [WA-1:0] cand_a;
+    always_ff @(posedge clk) begin
+      if (reset) begin
+        cand_v <= 1'b0;
+        cand_s <= '0;
+        cand_a <= '0;
+      end else begin
+        // consume keeps head[s]+depth[s] invariant and only lowers depth[s] /
+        // raises limit[s], so sel_s/sel_a stays valid across consume.
+        cand_v <= sel_v && !issue && !alloc;
+        cand_s <= sel_s;
+        cand_a <= sel_a;
+      end
+    end
+    assign can_issue = cand_v;
+    assign issue_s   = cand_s;
+    assign issue_a   = cand_a;
+`ifndef SYNTHESIS
+    always @(posedge clk) if (!reset && cand_v) begin
+      if (!sv[cand_s] || cand_a != head[cand_s] + WA'(depth[cand_s]) ||
+          cand_a[WA-1:9] != head[cand_s][WA-1:9] || !(depth[cand_s] < limit[cand_s]))
+        $fatal(1, "stream_prefetch: stale registered candidate s=%0d a=%h head=%h depth=%0d limit=%0d",
+               cand_s, cand_a, head[cand_s], depth[cand_s], limit[cand_s]);
+    end
+`endif
+  end else begin : gen_comb_issue
+    assign can_issue = sel_v;
+    assign issue_s   = sel_s;
+    assign issue_a   = sel_a;
+  end
+
   assign issue   = can_issue && IssueEn && (!pf_busy || fill_done) && BusRW == 2'b00 && HREADY;
   assign PrefetchAdr = {issue_a, 3'b000};
 

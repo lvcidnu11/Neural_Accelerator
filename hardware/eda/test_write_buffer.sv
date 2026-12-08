@@ -9,6 +9,7 @@
 module tb_write_buffer;
   parameter int DEPTH   = 4;
   parameter int SETS    = 16;
+  parameter bit REG_ISSUE = 0;
   parameter int OPS     = 200000;
   parameter int MAXWAIT = 3;
   localparam int PA = 56, XLEN = 64, WORDS = 8192;
@@ -49,7 +50,7 @@ module tb_write_buffer;
     .Hit(LcHit), .HitData(LcData), .EvHit(), .EvFill(), .EvAlloc(), .EvDrop());
   assign SbInRW = LcHit ? 2'b00 : rw_m;
 
-  stream_prefetch #(.PA_BITS(PA), .XLEN(XLEN), .STREAMS(6), .DEPTH(8), .RAMP(1)) sb (
+  stream_prefetch #(.PA_BITS(PA), .XLEN(XLEN), .STREAMS(6), .DEPTH(8), .RAMP(1), .REG_ISSUE(REG_ISSUE)) sb (
     .clk, .reset, .BusRW(SbInRW), .BusCommitted, .Stall(StallM), .PAdr(a_m), .DemandData(FetchBuffer),
     .Hit(SbHit), .HitData(SbData), .DemandBusRW(SbBusRW), .PrefetchStall(SbStall),
     .IssueEn(PfEn), .PrefetchAdr(PfAdr),

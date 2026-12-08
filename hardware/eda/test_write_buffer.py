@@ -19,6 +19,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--cvw", type=Path, default=HERE.parent / "cvw")
     parser.add_argument("--ops", type=int, default=200000)
+    parser.add_argument("--reg-issue", action="store_true")
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -33,7 +34,8 @@ def main():
             subprocess.run(
                 ["verilator", "--binary", "--timing", "--assert", "-Wno-fatal", "-j", "4",
                  "--top-module", "tb_write_buffer", "--Mdir", str(out / tag), "-o", "simv",
-                 f"-GDEPTH={depth}", f"-GOPS={args.ops}", f"-GMAXWAIT={maxwait}", *sources],
+                 f"-GDEPTH={depth}", f"-GREG_ISSUE={1 if args.reg_issue else 0}",
+                 f"-GOPS={args.ops}", f"-GMAXWAIT={maxwait}", *sources],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             for seed in (1, 2, 3):
                 result = subprocess.run([str(out / tag / "simv"), f"+verilator+seed+{seed}"],

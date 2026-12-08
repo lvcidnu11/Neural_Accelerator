@@ -7,6 +7,7 @@ module tb_stream_prefetch;
   parameter int STREAMS = 6;
   parameter int DEPTH   = 4;
   parameter int RAMP    = 1;
+  parameter bit REG_ISSUE = 0;
   parameter int OPS     = 200000;
   parameter int MAXWAIT = 3;
   localparam int PA = 56, XLEN = 64, WORDS = 1024;         // 8 KiB = two 4 KiB pages
@@ -34,7 +35,7 @@ module tb_stream_prefetch;
 
   assign Stall = BusStallRaw | SbStall | extra_stall;     // StallW includes LSUStallM
 
-  stream_prefetch #(.PA_BITS(PA), .XLEN(XLEN), .STREAMS(STREAMS), .DEPTH(DEPTH), .RAMP(RAMP)) sb (
+  stream_prefetch #(.PA_BITS(PA), .XLEN(XLEN), .STREAMS(STREAMS), .DEPTH(DEPTH), .RAMP(RAMP), .REG_ISSUE(REG_ISSUE)) sb (
     .clk, .reset, .BusRW, .BusCommitted, .Stall, .PAdr, .DemandData(FetchBuffer), .Hit, .HitData,
     .DemandBusRW(SbBusRW), .PrefetchStall(SbStall), .IssueEn(1'b1), .PrefetchAdr(), .HREADY, .HRDATA,
     .DemandHTRANS, .DemandHWRITE, .DemandHSIZE(3'd3),

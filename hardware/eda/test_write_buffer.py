@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Random coherence and data test for write_buffer.sv + load_cache.sv + stream_prefetch.sv with the pinned CV-Wally bus interface."""
+
+import argparse
+import io
+from pathlib import Path
+import subprocess
+import tarfile
+
+import prepare
+
+HERE = Path(__file__).resolve().parent
+CVW_FILES = ["src/ebu/ahbinterface.sv", "src/ebu/busfsm.sv",
+             "src/generic/flop/flop.sv", "src/generic/flop/flopen.sv"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cvw", type=Path, default=HERE.parent / "cvw")
+    parser.add_argument("--ops", type=int, default=200000)
+    args = parser.parse_args()
+    out = args.output.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    snapshot = subprocess.check_output(["git", "-C", str(args.cvw), "archive", prepare.REVISION, *CVW_FILES])
+    with tarfile.open(fileobj=io.BytesIO(snapshot)) as archive:
+        archive.extractall(out / "cvw", filter="data")
+    sources = [str(out / "cvw" / f) for f in CVW_FILES]
+    sources += [str(HERE / "stream_prefetch.sv"), str(HERE / "load_cache.sv"), str(HERE / "write_buffer.sv"), str(HERE / "test_write_buffer.sv")]
+    for depth in (4, 2, 8):
+        for maxwait in (0, 3):
+            tag = f"d{depth}-w{maxwait}"
+            subprocess.run(
+                ["verilator", "--binary", "--timing", "--assert", "-Wno-fatal", "-j", "4",
+                 "--top-module", "tb_write_buffer", "--Mdir", str(out / tag), "-o", "simv",
+                 f"-GDEPTH={depth}", f"-GOPS={args.ops}", f"-GMAXWAIT={maxwait}", *sources],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for seed in (1, 2, 3):
+                result = subprocess.run([str(out / tag / "simv"), f"+verilator+seed+{seed}"],
+                                        capture_output=True, text=True)
+                lines = [l for l in result.stdout.splitlines() if l.startswith(("write_buffer", "PASS"))]
+                if result.returncode != 0 or "PASS" not in lines:
+                    print(result.stdout[-2000:], result.stderr[-2000:])
+                    raise SystemExit(f"FAIL {tag} seed={seed}")
+                print(f"{tag} seed={seed}: {lines[0]}")
+    print("ALL PASS")
+
+
+if __name__ == "__main__":
+    main()

@@ -40,7 +40,7 @@ module tb_load_cache;
 
   stream_prefetch #(.PA_BITS(PA), .XLEN(XLEN), .STREAMS(6), .DEPTH(8), .RAMP(1)) sb (
     .clk, .reset, .BusRW(SbInRW), .BusCommitted, .Stall(StallM), .PAdr(a_m), .DemandData(FetchBuffer),
-    .Hit(SbHit), .HitData(SbData), .DemandBusRW(SbBusRW), .PrefetchStall(SbStall),
+    .Hit(SbHit), .HitData(SbData), .DemandBusRW(SbBusRW), .PrefetchStall(SbStall), .IssueEn(1'b1), .PrefetchAdr(),
     .HREADY, .HRDATA, .DemandHTRANS, .DemandHWRITE, .DemandHSIZE(3'd3),
     .HTRANS, .HWRITE, .HSIZE, .HADDR,
     .EvIssue(), .EvFill(), .EvDrop(), .EvConsume(), .EvAlloc(), .EvWasted());

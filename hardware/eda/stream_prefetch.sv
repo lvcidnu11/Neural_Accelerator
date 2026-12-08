@@ -44,6 +44,8 @@ module stream_prefetch #(
   output logic [XLEN-1:0]    HitData,
   output logic [1:0]         DemandBusRW,    // request forwarded to ahbinterface
   output logic               PrefetchStall,  // demand waits for an in-flight prefetch
+  input  logic               IssueEn,        // 0: hold prefetch issue (write buffer priority/hazard)
+  output logic [PA_BITS-1:0] PrefetchAdr,    // next prefetch candidate address
   // LSU AHB port
   input  logic               HREADY,
   input  logic [XLEN-1:0]    HRDATA,
@@ -140,7 +142,8 @@ module stream_prefetch #(
   end
   logic [WA-1:0] issue_a;
   assign issue_a = nxt[issue_s];
-  assign issue   = can_issue && (!pf_busy || fill_done) && BusRW == 2'b00 && HREADY;
+  assign issue   = can_issue && IssueEn && (!pf_busy || fill_done) && BusRW == 2'b00 && HREADY;
+  assign PrefetchAdr = {issue_a, 3'b000};
 
   assign HTRANS = issue ? 2'b10 : DemandHTRANS;
   assign HWRITE = issue ? 1'b0  : DemandHWRITE;

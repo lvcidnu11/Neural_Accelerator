@@ -36,7 +36,7 @@ module tb_stream_prefetch;
 
   stream_prefetch #(.PA_BITS(PA), .XLEN(XLEN), .STREAMS(STREAMS), .DEPTH(DEPTH), .RAMP(RAMP)) sb (
     .clk, .reset, .BusRW, .BusCommitted, .Stall, .PAdr, .DemandData(FetchBuffer), .Hit, .HitData,
-    .DemandBusRW(SbBusRW), .PrefetchStall(SbStall), .HREADY, .HRDATA,
+    .DemandBusRW(SbBusRW), .PrefetchStall(SbStall), .IssueEn(1'b1), .PrefetchAdr(), .HREADY, .HRDATA,
     .DemandHTRANS, .DemandHWRITE, .DemandHSIZE(3'd3),
     .HTRANS, .HWRITE, .HSIZE, .HADDR,
     .EvIssue, .EvFill, .EvDrop, .EvConsume, .EvAlloc, .EvWasted);

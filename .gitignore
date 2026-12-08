@@ -17,3 +17,6 @@ __pycache__/
 *.pptx
 *.ppt
 /presentations/
+
+# Local CV-Wally clone (separate Git repository; rebuilt from the pinned revision).
+/hardware/cvw/

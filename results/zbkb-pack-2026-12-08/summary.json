@@ -1,0 +1,4073 @@
+{
+ "experiment": "P8: Zbkb packh/packw for the P2 packed sw epilogue",
+ "date": "2026-12-08",
+ "hardware_change": "prepare.py --zbkb sets ZBKB_SUPPORTED=1 in config/rv64imc/config.vh; CV-Wally's existing Zbkb unit, no RTL edits",
+ "software_change": "linear_kernel.h: under __riscv_zbkb the word epilogue is packw(packh(q0,q1),packh(q2,q3)) on raw requant8 results (3 instructions instead of 9); earlier images byte-identical",
+ "variants": {
+  "XP1-zbkb": [
+   "-DPACKED_ROWS=1",
+   "-DPROJECT_PACKED_SW_EPILOGUE",
+   "-march=rv64imc_zicsr_zbkb"
+  ],
+  "XP1-zbkb-nc": [
+   "-DPACKED_ROWS=1",
+   "-DPROJECT_PACKED_SW_EPILOGUE",
+   "-march=rv64im_zicsr_zbkb"
+  ],
+  "XP3-zbkb": [
+   "-DPACKED_ROWS=3",
+   "-DPROJECT_PACKED_LEAN_EPILOGUE",
+   "-DPROJECT_PACKED_UNROLL",
+   "-DPROJECT_PACKED_SW_EPILOGUE",
+   "-march=rv64imc_zicsr_zbkb"
+  ],
+  "XP4-zbkb": [
+   "-DPACKED_ROWS=4",
+   "-DPROJECT_PACKED_LEAN_EPILOGUE",
+   "-DPROJECT_PACKED_UNROLL",
+   "-DPROJECT_PACKED_SW_EPILOGUE",
+   "-march=rv64imc_zicsr_zbkb"
+  ],
+  "XP3-zbkb-nc": [
+   "-DPACKED_ROWS=3",
+   "-DPROJECT_PACKED_LEAN_EPILOGUE",
+   "-DPROJECT_PACKED_UNROLL",
+   "-DPROJECT_PACKED_SW_EPILOGUE",
+   "-march=rv64im_zicsr_zbkb"
+  ],
+  "XP4-zbkb-nc": [
+   "-DPACKED_ROWS=4",
+   "-DPROJECT_PACKED_LEAN_EPILOGUE",
+   "-DPROJECT_PACKED_UNROLL",
+   "-DPROJECT_PACKED_SW_EPILOGUE",
+   "-march=rv64im_zicsr_zbkb"
+  ]
+ },
+ "cores": "z-<cfg>: reference, + stream buffer, + write buffer, + 2 KiB load cache, + load cache + write buffer, each with --requant-2cycle --zbkb",
+ "correctness": {
+  "runs": 440,
+  "pass": 439,
+  "note": "All 420 image/core/tile/wait runs on the Zbkb cores pass except ref-large B1 +3, which hits the testbench timeout on the non-Zbkb reference core as well (pre-existing). The 20 re-runs after the XP1 masking fix all pass (120 Zbkb-variant runs in total).",
+  "existing_images_cycle_identical_on_zbkb_core": "260 of 260"
+ },
+ "saed32_full_configuration": {
+  "bundle": "zbkb-wb4lc2k-dc-2026-12-08 on ws26",
+  "mapped_cell_area_um2": 844443.786041,
+  "area_without_zbkb_um2": 843263.0,
+  "period_estimate_ns": 13.65,
+  "critical_path": "mdu.div wreg q_reg[34] -> q_reg[2]",
+  "bitmanipalu_um2": 1379.4937,
+  "zbkb_unit_um2": 587.0727,
+  "sram_macros": 32,
+  "report_sha256": {
+   "area.rpt": "f644c61de6d7ca2885d52262a8a1625bd9abea3c6138cd234f6f0b2252c22283",
+   "clocks.rpt": "39918ca7ec7e3d7116dd68e7f1cf667debce9b39d27879c665c5d6864ac9cc3b",
+   "constraints.rpt": "706e3afa33d431409f9fa3c2232b2d5afbb9eccd6ad8596e6c481b844264f39a",
+   "elaboration.rpt": "934624f4127cf9e4d3ad744adceba679d09a1fc0efeb0992e059b8a4dd21f7b7",
+   "register_timing.rpt": "e2f03f55b3088c0be765fc284b95ea52c2efdaa4b50311079740bbedf651b779",
+   "timing.rpt": "9f99f3e36d2763f2a6f97a76b7217ce3dcf78f019a7d61519ded154a88a20e4e"
+  }
+ },
+ "results_cycles": {
+  "small": {
+   "ref": {
+    "B1": {
+     "+0": {
+      "cycles": 30401,
+      "retired": 19326,
+      "d_beats": 4150,
+      "d_write_beats": 136,
+      "i_stall": 972,
+      "d_stall": 8300
+     },
+     "+3": {
+      "cycles": 43235,
+      "retired": 19326,
+      "d_beats": 4150,
+      "d_write_beats": 136,
+      "i_stall": 1371,
+      "d_stall": 20750
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 5173,
+      "retired": 2505,
+      "d_beats": 802,
+      "d_write_beats": 138,
+      "i_stall": 185,
+      "d_stall": 1604
+     },
+     "+3": {
+      "cycles": 7987,
+      "retired": 2505,
+      "d_beats": 802,
+      "d_write_beats": 138,
+      "i_stall": 605,
+      "d_stall": 4010
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 4873,
+      "retired": 2369,
+      "d_beats": 784,
+      "d_write_beats": 130,
+      "i_stall": 161,
+      "d_stall": 1568
+     },
+     "+3": {
+      "cycles": 7561,
+      "retired": 2369,
+      "d_beats": 784,
+      "d_write_beats": 130,
+      "i_stall": 503,
+      "d_stall": 3920
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 3205,
+      "retired": 1402,
+      "d_beats": 548,
+      "d_write_beats": 20,
+      "i_stall": 86,
+      "d_stall": 1096
+     },
+     "+3": {
+      "cycles": 5041,
+      "retired": 1402,
+      "d_beats": 548,
+      "d_write_beats": 20,
+      "i_stall": 281,
+      "d_stall": 2740
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 3257,
+      "retired": 1363,
+      "d_beats": 548,
+      "d_write_beats": 20,
+      "i_stall": 177,
+      "d_stall": 1096
+     },
+     "+3": {
+      "cycles": 5093,
+      "retired": 1363,
+      "d_beats": 548,
+      "d_write_beats": 20,
+      "i_stall": 372,
+      "d_stall": 2740
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 3253,
+      "retired": 1396,
+      "d_beats": 566,
+      "d_write_beats": 35,
+      "i_stall": 90,
+      "d_stall": 1132
+     },
+     "+3": {
+      "cycles": 5143,
+      "retired": 1396,
+      "d_beats": 566,
+      "d_write_beats": 35,
+      "i_stall": 291,
+      "d_stall": 2830
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 2074,
+      "retired": 1031,
+      "d_beats": 389,
+      "d_write_beats": 42,
+      "i_stall": 179,
+      "d_stall": 778
+     },
+     "+3": {
+      "cycles": 3553,
+      "retired": 1031,
+      "d_beats": 389,
+      "d_write_beats": 42,
+      "i_stall": 491,
+      "d_stall": 1945
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 1963,
+      "retired": 997,
+      "d_beats": 389,
+      "d_write_beats": 48,
+      "i_stall": 128,
+      "d_stall": 778
+     },
+     "+3": {
+      "cycles": 3418,
+      "retired": 997,
+      "d_beats": 389,
+      "d_write_beats": 48,
+      "i_stall": 431,
+      "d_stall": 1945
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 2139,
+      "retired": 1111,
+      "d_beats": 393,
+      "d_write_beats": 51,
+      "i_stall": 141,
+      "d_stall": 786
+     },
+     "+3": {
+      "cycles": 3630,
+      "retired": 1111,
+      "d_beats": 393,
+      "d_write_beats": 51,
+      "i_stall": 468,
+      "d_stall": 1965
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 2065,
+      "retired": 1006,
+      "d_beats": 391,
+      "d_write_beats": 49,
+      "i_stall": 207,
+      "d_stall": 782
+     },
+     "+3": {
+      "cycles": 3718,
+      "retired": 1006,
+      "d_beats": 391,
+      "d_write_beats": 49,
+      "i_stall": 702,
+      "d_stall": 1955
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 2098,
+      "retired": 1047,
+      "d_beats": 380,
+      "d_write_beats": 39,
+      "i_stall": 206,
+      "d_stall": 760
+     },
+     "+3": {
+      "cycles": 3718,
+      "retired": 1047,
+      "d_beats": 380,
+      "d_write_beats": 39,
+      "i_stall": 704,
+      "d_stall": 1900
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 2092,
+      "retired": 1047,
+      "d_beats": 380,
+      "d_write_beats": 39,
+      "i_stall": 205,
+      "d_stall": 760
+     },
+     "+3": {
+      "cycles": 3616,
+      "retired": 1047,
+      "d_beats": 380,
+      "d_write_beats": 39,
+      "i_stall": 598,
+      "d_stall": 1900
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 2022,
+      "retired": 1006,
+      "d_beats": 390,
+      "d_write_beats": 49,
+      "i_stall": 217,
+      "d_stall": 780
+     },
+     "+3": {
+      "cycles": 3576,
+      "retired": 1006,
+      "d_beats": 390,
+      "d_write_beats": 49,
+      "i_stall": 622,
+      "d_stall": 1950
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 2085,
+      "retired": 1027,
+      "d_beats": 380,
+      "d_write_beats": 39,
+      "i_stall": 202,
+      "d_stall": 760
+     },
+     "+3": {
+      "cycles": 3705,
+      "retired": 1027,
+      "d_beats": 380,
+      "d_write_beats": 39,
+      "i_stall": 688,
+      "d_stall": 1900
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 2049,
+      "retired": 1027,
+      "d_beats": 380,
+      "d_write_beats": 39,
+      "i_stall": 166,
+      "d_stall": 760
+     },
+     "+3": {
+      "cycles": 3573,
+      "retired": 1027,
+      "d_beats": 380,
+      "d_write_beats": 39,
+      "i_stall": 556,
+      "d_stall": 1900
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 2076,
+      "retired": 1010,
+      "d_beats": 386,
+      "d_write_beats": 47,
+      "i_stall": 228,
+      "d_stall": 772
+     },
+     "+3": {
+      "cycles": 3762,
+      "retired": 1010,
+      "d_beats": 386,
+      "d_write_beats": 47,
+      "i_stall": 777,
+      "d_stall": 1930
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 2151,
+      "retired": 1044,
+      "d_beats": 384,
+      "d_write_beats": 40,
+      "i_stall": 207,
+      "d_stall": 768
+     },
+     "+3": {
+      "cycles": 3783,
+      "retired": 1044,
+      "d_beats": 384,
+      "d_write_beats": 40,
+      "i_stall": 708,
+      "d_stall": 1920
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 2129,
+      "retired": 1044,
+      "d_beats": 384,
+      "d_write_beats": 40,
+      "i_stall": 179,
+      "d_stall": 768
+     },
+     "+3": {
+      "cycles": 3641,
+      "retired": 1044,
+      "d_beats": 384,
+      "d_write_beats": 40,
+      "i_stall": 551,
+      "d_stall": 1920
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 2038,
+      "retired": 1010,
+      "d_beats": 385,
+      "d_write_beats": 47,
+      "i_stall": 190,
+      "d_stall": 770
+     },
+     "+3": {
+      "cycles": 3625,
+      "retired": 1010,
+      "d_beats": 385,
+      "d_write_beats": 47,
+      "i_stall": 637,
+      "d_stall": 1925
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 2068,
+      "retired": 1020,
+      "d_beats": 383,
+      "d_write_beats": 39,
+      "i_stall": 196,
+      "d_stall": 766
+     },
+     "+3": {
+      "cycles": 3673,
+      "retired": 1020,
+      "d_beats": 383,
+      "d_write_beats": 39,
+      "i_stall": 670,
+      "d_stall": 1915
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 2024,
+      "retired": 1020,
+      "d_beats": 383,
+      "d_write_beats": 39,
+      "i_stall": 197,
+      "d_stall": 766
+     },
+     "+3": {
+      "cycles": 3509,
+      "retired": 1020,
+      "d_beats": 383,
+      "d_write_beats": 39,
+      "i_stall": 545,
+      "d_stall": 1915
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 3180,
+      "retired": 1363,
+      "d_beats": 548,
+      "d_write_beats": 20,
+      "i_stall": 125,
+      "d_stall": 1096
+     },
+     "+3": {
+      "cycles": 5064,
+      "retired": 1363,
+      "d_beats": 548,
+      "d_write_beats": 20,
+      "i_stall": 371,
+      "d_stall": 2740
+     }
+    }
+   },
+   "sb": {
+    "B1": {
+     "+0": {
+      "cycles": 22627,
+      "retired": 19326,
+      "d_beats": 928,
+      "d_write_beats": 136,
+      "i_stall": 978,
+      "d_stall": 515
+     },
+     "+3": {
+      "cycles": 23947,
+      "retired": 19326,
+      "d_beats": 927,
+      "d_write_beats": 136,
+      "i_stall": 1408,
+      "d_stall": 1447
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 4118,
+      "retired": 2505,
+      "d_beats": 955,
+      "d_write_beats": 138,
+      "i_stall": 184,
+      "d_stall": 548
+     },
+     "+3": {
+      "cycles": 5658,
+      "retired": 2505,
+      "d_beats": 889,
+      "d_write_beats": 138,
+      "i_stall": 732,
+      "d_stall": 1549
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 3807,
+      "retired": 2369,
+      "d_beats": 917,
+      "d_write_beats": 130,
+      "i_stall": 162,
+      "d_stall": 501
+     },
+     "+3": {
+      "cycles": 5237,
+      "retired": 2369,
+      "d_beats": 867,
+      "d_write_beats": 130,
+      "i_stall": 643,
+      "d_stall": 1456
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 2214,
+      "retired": 1402,
+      "d_beats": 600,
+      "d_write_beats": 20,
+      "i_stall": 88,
+      "d_stall": 103
+     },
+     "+3": {
+      "cycles": 3394,
+      "retired": 1402,
+      "d_beats": 585,
+      "d_write_beats": 20,
+      "i_stall": 333,
+      "d_stall": 1041
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 2264,
+      "retired": 1363,
+      "d_beats": 599,
+      "d_write_beats": 20,
+      "i_stall": 177,
+      "d_stall": 103
+     },
+     "+3": {
+      "cycles": 3401,
+      "retired": 1363,
+      "d_beats": 574,
+      "d_write_beats": 20,
+      "i_stall": 428,
+      "d_stall": 992
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 2261,
+      "retired": 1396,
+      "d_beats": 617,
+      "d_write_beats": 35,
+      "i_stall": 92,
+      "d_stall": 133
+     },
+     "+3": {
+      "cycles": 3477,
+      "retired": 1396,
+      "d_beats": 606,
+      "d_write_beats": 35,
+      "i_stall": 346,
+      "d_stall": 1101
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 1525,
+      "retired": 1031,
+      "d_beats": 453,
+      "d_write_beats": 42,
+      "i_stall": 184,
+      "d_stall": 224
+     },
+     "+3": {
+      "cycles": 2901,
+      "retired": 1031,
+      "d_beats": 435,
+      "d_write_beats": 42,
+      "i_stall": 610,
+      "d_stall": 1174
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 1414,
+      "retired": 997,
+      "d_beats": 430,
+      "d_write_beats": 48,
+      "i_stall": 133,
+      "d_stall": 229
+     },
+     "+3": {
+      "cycles": 2827,
+      "retired": 997,
+      "d_beats": 427,
+      "d_write_beats": 48,
+      "i_stall": 543,
+      "d_stall": 1268
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 1583,
+      "retired": 1111,
+      "d_beats": 435,
+      "d_write_beats": 51,
+      "i_stall": 144,
+      "d_stall": 227
+     },
+     "+3": {
+      "cycles": 2805,
+      "retired": 1111,
+      "d_beats": 434,
+      "d_write_beats": 51,
+      "i_stall": 581,
+      "d_stall": 1027
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 1517,
+      "retired": 1006,
+      "d_beats": 457,
+      "d_write_beats": 49,
+      "i_stall": 218,
+      "d_stall": 223
+     },
+     "+3": {
+      "cycles": 3219,
+      "retired": 1006,
+      "d_beats": 453,
+      "d_write_beats": 49,
+      "i_stall": 877,
+      "d_stall": 1281
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 1568,
+      "retired": 1047,
+      "d_beats": 452,
+      "d_write_beats": 39,
+      "i_stall": 206,
+      "d_stall": 234
+     },
+     "+3": {
+      "cycles": 3116,
+      "retired": 1047,
+      "d_beats": 428,
+      "d_write_beats": 39,
+      "i_stall": 784,
+      "d_stall": 1243
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 1549,
+      "retired": 1047,
+      "d_beats": 452,
+      "d_write_beats": 39,
+      "i_stall": 204,
+      "d_stall": 226
+     },
+     "+3": {
+      "cycles": 2934,
+      "retired": 1047,
+      "d_beats": 437,
+      "d_write_beats": 39,
+      "i_stall": 673,
+      "d_stall": 1204
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 1518,
+      "retired": 1006,
+      "d_beats": 456,
+      "d_write_beats": 49,
+      "i_stall": 217,
+      "d_stall": 227
+     },
+     "+3": {
+      "cycles": 3074,
+      "retired": 1006,
+      "d_beats": 447,
+      "d_write_beats": 49,
+      "i_stall": 741,
+      "d_stall": 1296
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 1554,
+      "retired": 1027,
+      "d_beats": 453,
+      "d_write_beats": 39,
+      "i_stall": 213,
+      "d_stall": 218
+     },
+     "+3": {
+      "cycles": 3169,
+      "retired": 1027,
+      "d_beats": 439,
+      "d_write_beats": 39,
+      "i_stall": 847,
+      "d_stall": 1205
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 1503,
+      "retired": 1027,
+      "d_beats": 453,
+      "d_write_beats": 39,
+      "i_stall": 169,
+      "d_stall": 211
+     },
+     "+3": {
+      "cycles": 2991,
+      "retired": 1027,
+      "d_beats": 428,
+      "d_write_beats": 39,
+      "i_stall": 663,
+      "d_stall": 1211
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 1518,
+      "retired": 1010,
+      "d_beats": 439,
+      "d_write_beats": 47,
+      "i_stall": 237,
+      "d_stall": 203
+     },
+     "+3": {
+      "cycles": 3198,
+      "retired": 1010,
+      "d_beats": 429,
+      "d_write_beats": 47,
+      "i_stall": 912,
+      "d_stall": 1257
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 1607,
+      "retired": 1044,
+      "d_beats": 455,
+      "d_write_beats": 40,
+      "i_stall": 212,
+      "d_stall": 217
+     },
+     "+3": {
+      "cycles": 3178,
+      "retired": 1044,
+      "d_beats": 444,
+      "d_write_beats": 40,
+      "i_stall": 824,
+      "d_stall": 1231
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 1578,
+      "retired": 1044,
+      "d_beats": 456,
+      "d_write_beats": 40,
+      "i_stall": 181,
+      "d_stall": 215
+     },
+     "+3": {
+      "cycles": 2950,
+      "retired": 1044,
+      "d_beats": 446,
+      "d_write_beats": 40,
+      "i_stall": 678,
+      "d_stall": 1164
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 1509,
+      "retired": 1010,
+      "d_beats": 447,
+      "d_write_beats": 47,
+      "i_stall": 197,
+      "d_stall": 232
+     },
+     "+3": {
+      "cycles": 3136,
+      "retired": 1010,
+      "d_beats": 446,
+      "d_write_beats": 47,
+      "i_stall": 790,
+      "d_stall": 1278
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 1529,
+      "retired": 1020,
+      "d_beats": 454,
+      "d_write_beats": 39,
+      "i_stall": 200,
+      "d_stall": 231
+     },
+     "+3": {
+      "cycles": 3101,
+      "retired": 1020,
+      "d_beats": 436,
+      "d_write_beats": 39,
+      "i_stall": 793,
+      "d_stall": 1252
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 1523,
+      "retired": 1020,
+      "d_beats": 455,
+      "d_write_beats": 39,
+      "i_stall": 201,
+      "d_stall": 215
+     },
+     "+3": {
+      "cycles": 2968,
+      "retired": 1020,
+      "d_beats": 442,
+      "d_write_beats": 39,
+      "i_stall": 660,
+      "d_stall": 1263
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 2188,
+      "retired": 1363,
+      "d_beats": 599,
+      "d_write_beats": 20,
+      "i_stall": 126,
+      "d_stall": 103
+     },
+     "+3": {
+      "cycles": 3415,
+      "retired": 1363,
+      "d_beats": 575,
+      "d_write_beats": 20,
+      "i_stall": 444,
+      "d_stall": 1018
+     }
+    }
+   },
+   "wb4": {
+    "B1": {
+     "+0": {
+      "cycles": 22373,
+      "retired": 19326,
+      "d_beats": 929,
+      "d_write_beats": 137,
+      "i_stall": 979,
+      "d_stall": 252
+     },
+     "+3": {
+      "cycles": 23370,
+      "retired": 19326,
+      "d_beats": 927,
+      "d_write_beats": 138,
+      "i_stall": 1442,
+      "d_stall": 820
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 3843,
+      "retired": 2505,
+      "d_beats": 956,
+      "d_write_beats": 139,
+      "i_stall": 185,
+      "d_stall": 278
+     },
+     "+3": {
+      "cycles": 5031,
+      "retired": 2505,
+      "d_beats": 871,
+      "d_write_beats": 140,
+      "i_stall": 791,
+      "d_stall": 892
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 3541,
+      "retired": 2369,
+      "d_beats": 916,
+      "d_write_beats": 131,
+      "i_stall": 162,
+      "d_stall": 230
+     },
+     "+3": {
+      "cycles": 4593,
+      "retired": 2369,
+      "d_beats": 850,
+      "d_write_beats": 132,
+      "i_stall": 691,
+      "d_stall": 753
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 2176,
+      "retired": 1402,
+      "d_beats": 601,
+      "d_write_beats": 21,
+      "i_stall": 88,
+      "d_stall": 63
+     },
+     "+3": {
+      "cycles": 3343,
+      "retired": 1402,
+      "d_beats": 581,
+      "d_write_beats": 22,
+      "i_stall": 351,
+      "d_stall": 970
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 2226,
+      "retired": 1363,
+      "d_beats": 600,
+      "d_write_beats": 21,
+      "i_stall": 177,
+      "d_stall": 63
+     },
+     "+3": {
+      "cycles": 3374,
+      "retired": 1363,
+      "d_beats": 570,
+      "d_write_beats": 22,
+      "i_stall": 443,
+      "d_stall": 948
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 2189,
+      "retired": 1396,
+      "d_beats": 618,
+      "d_write_beats": 36,
+      "i_stall": 91,
+      "d_stall": 58
+     },
+     "+3": {
+      "cycles": 3325,
+      "retired": 1396,
+      "d_beats": 594,
+      "d_write_beats": 37,
+      "i_stall": 365,
+      "d_stall": 921
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 1440,
+      "retired": 1031,
+      "d_beats": 453,
+      "d_write_beats": 43,
+      "i_stall": 184,
+      "d_stall": 137
+     },
+     "+3": {
+      "cycles": 2735,
+      "retired": 1031,
+      "d_beats": 428,
+      "d_write_beats": 44,
+      "i_stall": 625,
+      "d_stall": 991
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 1333,
+      "retired": 997,
+      "d_beats": 430,
+      "d_write_beats": 48,
+      "i_stall": 132,
+      "d_stall": 132
+     },
+     "+3": {
+      "cycles": 2628,
+      "retired": 997,
+      "d_beats": 412,
+      "d_write_beats": 48,
+      "i_stall": 563,
+      "d_stall": 1029
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 1501,
+      "retired": 1111,
+      "d_beats": 436,
+      "d_write_beats": 52,
+      "i_stall": 143,
+      "d_stall": 125
+     },
+     "+3": {
+      "cycles": 2636,
+      "retired": 1111,
+      "d_beats": 432,
+      "d_write_beats": 53,
+      "i_stall": 615,
+      "d_stall": 794
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 1437,
+      "retired": 1006,
+      "d_beats": 458,
+      "d_write_beats": 50,
+      "i_stall": 217,
+      "d_stall": 125
+     },
+     "+3": {
+      "cycles": 3071,
+      "retired": 1006,
+      "d_beats": 451,
+      "d_write_beats": 50,
+      "i_stall": 931,
+      "d_stall": 1056
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 1496,
+      "retired": 1047,
+      "d_beats": 453,
+      "d_write_beats": 40,
+      "i_stall": 208,
+      "d_stall": 156
+     },
+     "+3": {
+      "cycles": 2999,
+      "retired": 1047,
+      "d_beats": 426,
+      "d_write_beats": 41,
+      "i_stall": 827,
+      "d_stall": 1081
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 1476,
+      "retired": 1047,
+      "d_beats": 453,
+      "d_write_beats": 40,
+      "i_stall": 203,
+      "d_stall": 148
+     },
+     "+3": {
+      "cycles": 2797,
+      "retired": 1047,
+      "d_beats": 434,
+      "d_write_beats": 41,
+      "i_stall": 706,
+      "d_stall": 993
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 1435,
+      "retired": 1006,
+      "d_beats": 457,
+      "d_write_beats": 50,
+      "i_stall": 216,
+      "d_stall": 128
+     },
+     "+3": {
+      "cycles": 2915,
+      "retired": 1006,
+      "d_beats": 443,
+      "d_write_beats": 51,
+      "i_stall": 782,
+      "d_stall": 1073
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 1480,
+      "retired": 1027,
+      "d_beats": 454,
+      "d_write_beats": 40,
+      "i_stall": 213,
+      "d_stall": 140
+     },
+     "+3": {
+      "cycles": 3028,
+      "retired": 1027,
+      "d_beats": 433,
+      "d_write_beats": 41,
+      "i_stall": 879,
+      "d_stall": 1027
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 1430,
+      "retired": 1027,
+      "d_beats": 454,
+      "d_write_beats": 40,
+      "i_stall": 170,
+      "d_stall": 133
+     },
+     "+3": {
+      "cycles": 2839,
+      "retired": 1027,
+      "d_beats": 422,
+      "d_write_beats": 41,
+      "i_stall": 682,
+      "d_stall": 1033
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 1461,
+      "retired": 1010,
+      "d_beats": 447,
+      "d_write_beats": 48,
+      "i_stall": 238,
+      "d_stall": 127
+     },
+     "+3": {
+      "cycles": 3070,
+      "retired": 1010,
+      "d_beats": 429,
+      "d_write_beats": 49,
+      "i_stall": 961,
+      "d_stall": 1058
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 1532,
+      "retired": 1044,
+      "d_beats": 456,
+      "d_write_beats": 41,
+      "i_stall": 211,
+      "d_stall": 137
+     },
+     "+3": {
+      "cycles": 3023,
+      "retired": 1044,
+      "d_beats": 439,
+      "d_write_beats": 42,
+      "i_stall": 838,
+      "d_stall": 1053
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 1505,
+      "retired": 1044,
+      "d_beats": 457,
+      "d_write_beats": 41,
+      "i_stall": 180,
+      "d_stall": 135
+     },
+     "+3": {
+      "cycles": 2814,
+      "retired": 1044,
+      "d_beats": 441,
+      "d_write_beats": 42,
+      "i_stall": 675,
+      "d_stall": 955
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 1431,
+      "retired": 1010,
+      "d_beats": 448,
+      "d_write_beats": 48,
+      "i_stall": 198,
+      "d_stall": 137
+     },
+     "+3": {
+      "cycles": 3004,
+      "retired": 1010,
+      "d_beats": 448,
+      "d_write_beats": 49,
+      "i_stall": 864,
+      "d_stall": 1053
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 1458,
+      "retired": 1020,
+      "d_beats": 455,
+      "d_write_beats": 40,
+      "i_stall": 201,
+      "d_stall": 153
+     },
+     "+3": {
+      "cycles": 2974,
+      "retired": 1020,
+      "d_beats": 435,
+      "d_write_beats": 41,
+      "i_stall": 839,
+      "d_stall": 1038
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 1450,
+      "retired": 1020,
+      "d_beats": 456,
+      "d_write_beats": 40,
+      "i_stall": 202,
+      "d_stall": 137
+     },
+     "+3": {
+      "cycles": 2823,
+      "retired": 1020,
+      "d_beats": 440,
+      "d_write_beats": 41,
+      "i_stall": 697,
+      "d_stall": 1045
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 2151,
+      "retired": 1363,
+      "d_beats": 600,
+      "d_write_beats": 21,
+      "i_stall": 127,
+      "d_stall": 63
+     },
+     "+3": {
+      "cycles": 3340,
+      "retired": 1363,
+      "d_beats": 573,
+      "d_write_beats": 22,
+      "i_stall": 467,
+      "d_stall": 918
+     }
+    }
+   },
+   "lc16": {
+    "B1": {
+     "+0": {
+      "cycles": 22588,
+      "retired": 19326,
+      "d_beats": 650,
+      "d_write_beats": 136,
+      "i_stall": 977,
+      "d_stall": 477
+     },
+     "+3": {
+      "cycles": 23792,
+      "retired": 19326,
+      "d_beats": 650,
+      "d_write_beats": 136,
+      "i_stall": 1404,
+      "d_stall": 1296
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 4060,
+      "retired": 2505,
+      "d_beats": 654,
+      "d_write_beats": 138,
+      "i_stall": 184,
+      "d_stall": 490
+     },
+     "+3": {
+      "cycles": 5418,
+      "retired": 2505,
+      "d_beats": 649,
+      "d_write_beats": 138,
+      "i_stall": 732,
+      "d_stall": 1309
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 3760,
+      "retired": 2369,
+      "d_beats": 639,
+      "d_write_beats": 130,
+      "i_stall": 162,
+      "d_stall": 454
+     },
+     "+3": {
+      "cycles": 4979,
+      "retired": 2369,
+      "d_beats": 636,
+      "d_write_beats": 130,
+      "i_stall": 641,
+      "d_stall": 1200
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 2201,
+      "retired": 1402,
+      "d_beats": 325,
+      "d_write_beats": 20,
+      "i_stall": 88,
+      "d_stall": 90
+     },
+     "+3": {
+      "cycles": 2859,
+      "retired": 1402,
+      "d_beats": 325,
+      "d_write_beats": 20,
+      "i_stall": 333,
+      "d_stall": 506
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 2257,
+      "retired": 1363,
+      "d_beats": 347,
+      "d_write_beats": 20,
+      "i_stall": 177,
+      "d_stall": 96
+     },
+     "+3": {
+      "cycles": 2914,
+      "retired": 1363,
+      "d_beats": 344,
+      "d_write_beats": 20,
+      "i_stall": 428,
+      "d_stall": 505
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 2253,
+      "retired": 1396,
+      "d_beats": 374,
+      "d_write_beats": 35,
+      "i_stall": 92,
+      "d_stall": 125
+     },
+     "+3": {
+      "cycles": 3013,
+      "retired": 1396,
+      "d_beats": 370,
+      "d_write_beats": 35,
+      "i_stall": 346,
+      "d_stall": 637
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 1502,
+      "retired": 1031,
+      "d_beats": 378,
+      "d_write_beats": 42,
+      "i_stall": 184,
+      "d_stall": 201
+     },
+     "+3": {
+      "cycles": 2535,
+      "retired": 1031,
+      "d_beats": 374,
+      "d_write_beats": 42,
+      "i_stall": 613,
+      "d_stall": 805
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 1403,
+      "retired": 997,
+      "d_beats": 377,
+      "d_write_beats": 48,
+      "i_stall": 135,
+      "d_stall": 216
+     },
+     "+3": {
+      "cycles": 2539,
+      "retired": 997,
+      "d_beats": 375,
+      "d_write_beats": 48,
+      "i_stall": 551,
+      "d_stall": 972
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 1574,
+      "retired": 1111,
+      "d_beats": 377,
+      "d_write_beats": 51,
+      "i_stall": 142,
+      "d_stall": 220
+     },
+     "+3": {
+      "cycles": 2550,
+      "retired": 1111,
+      "d_beats": 376,
+      "d_write_beats": 51,
+      "i_stall": 573,
+      "d_stall": 780
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 1496,
+      "retired": 1006,
+      "d_beats": 379,
+      "d_write_beats": 49,
+      "i_stall": 214,
+      "d_stall": 206
+     },
+     "+3": {
+      "cycles": 2817,
+      "retired": 1006,
+      "d_beats": 376,
+      "d_write_beats": 49,
+      "i_stall": 807,
+      "d_stall": 949
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 1543,
+      "retired": 1047,
+      "d_beats": 387,
+      "d_write_beats": 39,
+      "i_stall": 207,
+      "d_stall": 210
+     },
+     "+3": {
+      "cycles": 2819,
+      "retired": 1047,
+      "d_beats": 376,
+      "d_write_beats": 39,
+      "i_stall": 784,
+      "d_stall": 946
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 1547,
+      "retired": 1047,
+      "d_beats": 392,
+      "d_write_beats": 39,
+      "i_stall": 204,
+      "d_stall": 224
+     },
+     "+3": {
+      "cycles": 2700,
+      "retired": 1047,
+      "d_beats": 387,
+      "d_write_beats": 39,
+      "i_stall": 677,
+      "d_stall": 966
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 1492,
+      "retired": 1006,
+      "d_beats": 378,
+      "d_write_beats": 49,
+      "i_stall": 217,
+      "d_stall": 199
+     },
+     "+3": {
+      "cycles": 2681,
+      "retired": 1006,
+      "d_beats": 374,
+      "d_write_beats": 49,
+      "i_stall": 705,
+      "d_stall": 935
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 1528,
+      "retired": 1027,
+      "d_beats": 376,
+      "d_write_beats": 39,
+      "i_stall": 213,
+      "d_stall": 192
+     },
+     "+3": {
+      "cycles": 2813,
+      "retired": 1027,
+      "d_beats": 374,
+      "d_write_beats": 39,
+      "i_stall": 831,
+      "d_stall": 865
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 1487,
+      "retired": 1027,
+      "d_beats": 412,
+      "d_write_beats": 39,
+      "i_stall": 169,
+      "d_stall": 195
+     },
+     "+3": {
+      "cycles": 2802,
+      "retired": 1027,
+      "d_beats": 398,
+      "d_write_beats": 39,
+      "i_stall": 663,
+      "d_stall": 1022
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 1514,
+      "retired": 1010,
+      "d_beats": 385,
+      "d_write_beats": 47,
+      "i_stall": 237,
+      "d_stall": 199
+     },
+     "+3": {
+      "cycles": 2916,
+      "retired": 1010,
+      "d_beats": 384,
+      "d_write_beats": 47,
+      "i_stall": 912,
+      "d_stall": 975
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 1590,
+      "retired": 1044,
+      "d_beats": 385,
+      "d_write_beats": 40,
+      "i_stall": 213,
+      "d_stall": 201
+     },
+     "+3": {
+      "cycles": 2792,
+      "retired": 1044,
+      "d_beats": 383,
+      "d_write_beats": 40,
+      "i_stall": 817,
+      "d_stall": 820
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 1550,
+      "retired": 1044,
+      "d_beats": 379,
+      "d_write_beats": 40,
+      "i_stall": 180,
+      "d_stall": 189
+     },
+     "+3": {
+      "cycles": 2578,
+      "retired": 1044,
+      "d_beats": 376,
+      "d_write_beats": 40,
+      "i_stall": 652,
+      "d_stall": 820
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 1476,
+      "retired": 1010,
+      "d_beats": 377,
+      "d_write_beats": 47,
+      "i_stall": 198,
+      "d_stall": 198
+     },
+     "+3": {
+      "cycles": 2747,
+      "retired": 1010,
+      "d_beats": 376,
+      "d_write_beats": 47,
+      "i_stall": 756,
+      "d_stall": 923
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 1504,
+      "retired": 1020,
+      "d_beats": 382,
+      "d_write_beats": 39,
+      "i_stall": 201,
+      "d_stall": 195
+     },
+     "+3": {
+      "cycles": 2757,
+      "retired": 1020,
+      "d_beats": 375,
+      "d_write_beats": 39,
+      "i_stall": 777,
+      "d_stall": 887
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 1497,
+      "retired": 1020,
+      "d_beats": 379,
+      "d_write_beats": 39,
+      "i_stall": 204,
+      "d_stall": 184
+     },
+     "+3": {
+      "cycles": 2556,
+      "retired": 1020,
+      "d_beats": 377,
+      "d_write_beats": 39,
+      "i_stall": 656,
+      "d_stall": 842
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 2175,
+      "retired": 1363,
+      "d_beats": 324,
+      "d_write_beats": 20,
+      "i_stall": 126,
+      "d_stall": 90
+     },
+     "+3": {
+      "cycles": 2932,
+      "retired": 1363,
+      "d_beats": 321,
+      "d_write_beats": 20,
+      "i_stall": 444,
+      "d_stall": 535
+     }
+    }
+   },
+   "wb4lc16": {
+    "B1": {
+     "+0": {
+      "cycles": 22336,
+      "retired": 19326,
+      "d_beats": 651,
+      "d_write_beats": 137,
+      "i_stall": 978,
+      "d_stall": 216
+     },
+     "+3": {
+      "cycles": 23242,
+      "retired": 19326,
+      "d_beats": 651,
+      "d_write_beats": 138,
+      "i_stall": 1432,
+      "d_stall": 702
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 3791,
+      "retired": 2505,
+      "d_beats": 655,
+      "d_write_beats": 139,
+      "i_stall": 185,
+      "d_stall": 226
+     },
+     "+3": {
+      "cycles": 4862,
+      "retired": 2505,
+      "d_beats": 650,
+      "d_write_beats": 140,
+      "i_stall": 791,
+      "d_stall": 723
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 3496,
+      "retired": 2369,
+      "d_beats": 638,
+      "d_write_beats": 131,
+      "i_stall": 162,
+      "d_stall": 185
+     },
+     "+3": {
+      "cycles": 4395,
+      "retired": 2369,
+      "d_beats": 636,
+      "d_write_beats": 132,
+      "i_stall": 680,
+      "d_stall": 566
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 2163,
+      "retired": 1402,
+      "d_beats": 326,
+      "d_write_beats": 21,
+      "i_stall": 88,
+      "d_stall": 50
+     },
+     "+3": {
+      "cycles": 2776,
+      "retired": 1402,
+      "d_beats": 325,
+      "d_write_beats": 22,
+      "i_stall": 351,
+      "d_stall": 403
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 2219,
+      "retired": 1363,
+      "d_beats": 348,
+      "d_write_beats": 21,
+      "i_stall": 177,
+      "d_stall": 56
+     },
+     "+3": {
+      "cycles": 2827,
+      "retired": 1363,
+      "d_beats": 344,
+      "d_write_beats": 22,
+      "i_stall": 443,
+      "d_stall": 401
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 2183,
+      "retired": 1396,
+      "d_beats": 375,
+      "d_write_beats": 36,
+      "i_stall": 91,
+      "d_stall": 52
+     },
+     "+3": {
+      "cycles": 2842,
+      "retired": 1396,
+      "d_beats": 369,
+      "d_write_beats": 37,
+      "i_stall": 365,
+      "d_stall": 438
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 1418,
+      "retired": 1031,
+      "d_beats": 379,
+      "d_write_beats": 43,
+      "i_stall": 184,
+      "d_stall": 115
+     },
+     "+3": {
+      "cycles": 2383,
+      "retired": 1031,
+      "d_beats": 372,
+      "d_write_beats": 44,
+      "i_stall": 625,
+      "d_stall": 639
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 1322,
+      "retired": 997,
+      "d_beats": 377,
+      "d_write_beats": 48,
+      "i_stall": 134,
+      "d_stall": 119
+     },
+     "+3": {
+      "cycles": 2362,
+      "retired": 997,
+      "d_beats": 368,
+      "d_write_beats": 48,
+      "i_stall": 561,
+      "d_stall": 765
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 1492,
+      "retired": 1111,
+      "d_beats": 378,
+      "d_write_beats": 52,
+      "i_stall": 141,
+      "d_stall": 118
+     },
+     "+3": {
+      "cycles": 2389,
+      "retired": 1111,
+      "d_beats": 378,
+      "d_write_beats": 53,
+      "i_stall": 591,
+      "d_stall": 571
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 1416,
+      "retired": 1006,
+      "d_beats": 380,
+      "d_write_beats": 50,
+      "i_stall": 213,
+      "d_stall": 108
+     },
+     "+3": {
+      "cycles": 2663,
+      "retired": 1006,
+      "d_beats": 377,
+      "d_write_beats": 50,
+      "i_stall": 861,
+      "d_stall": 718
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 1471,
+      "retired": 1047,
+      "d_beats": 388,
+      "d_write_beats": 40,
+      "i_stall": 209,
+      "d_stall": 132
+     },
+     "+3": {
+      "cycles": 2694,
+      "retired": 1047,
+      "d_beats": 374,
+      "d_write_beats": 41,
+      "i_stall": 827,
+      "d_stall": 776
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 1474,
+      "retired": 1047,
+      "d_beats": 393,
+      "d_write_beats": 40,
+      "i_stall": 203,
+      "d_stall": 146
+     },
+     "+3": {
+      "cycles": 2567,
+      "retired": 1047,
+      "d_beats": 388,
+      "d_write_beats": 41,
+      "i_stall": 710,
+      "d_stall": 759
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 1409,
+      "retired": 1006,
+      "d_beats": 379,
+      "d_write_beats": 50,
+      "i_stall": 216,
+      "d_stall": 100
+     },
+     "+3": {
+      "cycles": 2512,
+      "retired": 1006,
+      "d_beats": 372,
+      "d_write_beats": 51,
+      "i_stall": 740,
+      "d_stall": 708
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 1454,
+      "retired": 1027,
+      "d_beats": 377,
+      "d_write_beats": 40,
+      "i_stall": 213,
+      "d_stall": 114
+     },
+     "+3": {
+      "cycles": 2685,
+      "retired": 1027,
+      "d_beats": 374,
+      "d_write_beats": 41,
+      "i_stall": 871,
+      "d_stall": 692
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 1414,
+      "retired": 1027,
+      "d_beats": 413,
+      "d_write_beats": 40,
+      "i_stall": 170,
+      "d_stall": 117
+     },
+     "+3": {
+      "cycles": 2655,
+      "retired": 1027,
+      "d_beats": 394,
+      "d_write_beats": 41,
+      "i_stall": 682,
+      "d_stall": 849
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 1441,
+      "retired": 1010,
+      "d_beats": 393,
+      "d_write_beats": 48,
+      "i_stall": 238,
+      "d_stall": 107
+     },
+     "+3": {
+      "cycles": 2786,
+      "retired": 1010,
+      "d_beats": 385,
+      "d_write_beats": 49,
+      "i_stall": 961,
+      "d_stall": 774
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 1515,
+      "retired": 1044,
+      "d_beats": 386,
+      "d_write_beats": 41,
+      "i_stall": 212,
+      "d_stall": 121
+     },
+     "+3": {
+      "cycles": 2658,
+      "retired": 1044,
+      "d_beats": 383,
+      "d_write_beats": 42,
+      "i_stall": 846,
+      "d_stall": 651
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 1477,
+      "retired": 1044,
+      "d_beats": 380,
+      "d_write_beats": 41,
+      "i_stall": 179,
+      "d_stall": 109
+     },
+     "+3": {
+      "cycles": 2434,
+      "retired": 1044,
+      "d_beats": 377,
+      "d_write_beats": 42,
+      "i_stall": 671,
+      "d_stall": 573
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 1398,
+      "retired": 1010,
+      "d_beats": 378,
+      "d_write_beats": 48,
+      "i_stall": 199,
+      "d_stall": 103
+     },
+     "+3": {
+      "cycles": 2602,
+      "retired": 1010,
+      "d_beats": 378,
+      "d_write_beats": 49,
+      "i_stall": 816,
+      "d_stall": 699
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 1433,
+      "retired": 1020,
+      "d_beats": 383,
+      "d_write_beats": 40,
+      "i_stall": 202,
+      "d_stall": 117
+     },
+     "+3": {
+      "cycles": 2645,
+      "retired": 1020,
+      "d_beats": 377,
+      "d_write_beats": 41,
+      "i_stall": 823,
+      "d_stall": 719
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 1424,
+      "retired": 1020,
+      "d_beats": 380,
+      "d_write_beats": 40,
+      "i_stall": 205,
+      "d_stall": 106
+     },
+     "+3": {
+      "cycles": 2413,
+      "retired": 1020,
+      "d_beats": 374,
+      "d_write_beats": 41,
+      "i_stall": 673,
+      "d_stall": 646
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 2138,
+      "retired": 1363,
+      "d_beats": 325,
+      "d_write_beats": 21,
+      "i_stall": 127,
+      "d_stall": 50
+     },
+     "+3": {
+      "cycles": 2859,
+      "retired": 1363,
+      "d_beats": 321,
+      "d_write_beats": 22,
+      "i_stall": 467,
+      "d_stall": 437
+     }
+    }
+   }
+  },
+  "large": {
+   "ref": {
+    "B1": {
+     "+0": {
+      "cycles": 1867122,
+      "retired": 1204147,
+      "d_beats": 251731,
+      "d_write_beats": 1909,
+      "i_stall": 50108,
+      "d_stall": 503462
+     },
+     "+3": null
+    },
+    "X1": {
+     "+0": {
+      "cycles": 253084,
+      "retired": 125471,
+      "d_beats": 35674,
+      "d_write_beats": 1116,
+      "i_stall": 6812,
+      "d_stall": 71348
+     },
+     "+3": {
+      "cycles": 360466,
+      "retired": 125471,
+      "d_beats": 35674,
+      "d_write_beats": 1116,
+      "i_stall": 7178,
+      "d_stall": 178370
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 227002,
+      "retired": 114209,
+      "d_beats": 35573,
+      "d_write_beats": 1111,
+      "i_stall": 380,
+      "d_stall": 71146
+     },
+     "+3": {
+      "cycles": 334009,
+      "retired": 114209,
+      "d_beats": 35573,
+      "d_write_beats": 1111,
+      "i_stall": 677,
+      "d_stall": 177865
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 189015,
+      "retired": 83176,
+      "d_beats": 33056,
+      "d_write_beats": 272,
+      "i_stall": 327,
+      "d_stall": 66112
+     },
+     "+3": {
+      "cycles": 288351,
+      "retired": 83176,
+      "d_beats": 33056,
+      "d_write_beats": 272,
+      "i_stall": 498,
+      "d_stall": 165280
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 192355,
+      "retired": 80617,
+      "d_beats": 33056,
+      "d_write_beats": 272,
+      "i_stall": 6226,
+      "d_stall": 66112
+     },
+     "+3": {
+      "cycles": 291715,
+      "retired": 80617,
+      "d_beats": 33056,
+      "d_write_beats": 272,
+      "i_stall": 6421,
+      "d_stall": 165280
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 193513,
+      "retired": 83492,
+      "d_beats": 34362,
+      "d_write_beats": 1309,
+      "i_stall": 595,
+      "d_stall": 68724
+     },
+     "+3": {
+      "cycles": 296791,
+      "retired": 83492,
+      "d_beats": 34362,
+      "d_write_beats": 1309,
+      "i_stall": 796,
+      "d_stall": 171810
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 106717,
+      "retired": 57437,
+      "d_beats": 20787,
+      "d_write_beats": 700,
+      "i_stall": 3204,
+      "d_stall": 41574
+     },
+     "+3": {
+      "cycles": 169390,
+      "retired": 57437,
+      "d_beats": 20787,
+      "d_write_beats": 700,
+      "i_stall": 3516,
+      "d_stall": 103935
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 102567,
+      "retired": 56017,
+      "d_beats": 21165,
+      "d_write_beats": 1336,
+      "i_stall": 256,
+      "d_stall": 42330
+     },
+     "+3": {
+      "cycles": 166350,
+      "retired": 56017,
+      "d_beats": 21165,
+      "d_write_beats": 1336,
+      "i_stall": 559,
+      "d_stall": 105825
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 114543,
+      "retired": 63677,
+      "d_beats": 21911,
+      "d_write_beats": 1717,
+      "i_stall": 518,
+      "d_stall": 43822
+     },
+     "+3": {
+      "cycles": 180588,
+      "retired": 63677,
+      "d_beats": 21911,
+      "d_write_beats": 1717,
+      "i_stall": 845,
+      "d_stall": 109555
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 103024,
+      "retired": 53148,
+      "d_beats": 18000,
+      "d_write_beats": 1287,
+      "i_stall": 275,
+      "d_stall": 36000
+     },
+     "+3": {
+      "cycles": 157672,
+      "retired": 53148,
+      "d_beats": 18000,
+      "d_write_beats": 1287,
+      "i_stall": 938,
+      "d_stall": 90000
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 101996,
+      "retired": 54097,
+      "d_beats": 17040,
+      "d_write_beats": 505,
+      "i_stall": 281,
+      "d_stall": 34080
+     },
+     "+3": {
+      "cycles": 153740,
+      "retired": 54097,
+      "d_beats": 17040,
+      "d_write_beats": 505,
+      "i_stall": 923,
+      "d_stall": 85200
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 102984,
+      "retired": 54097,
+      "d_beats": 17040,
+      "d_write_beats": 505,
+      "i_stall": 1348,
+      "d_stall": 34080
+     },
+     "+3": {
+      "cycles": 154584,
+      "retired": 54097,
+      "d_beats": 17040,
+      "d_write_beats": 505,
+      "i_stall": 1846,
+      "d_stall": 85200
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 103929,
+      "retired": 53148,
+      "d_beats": 17999,
+      "d_write_beats": 1287,
+      "i_stall": 1186,
+      "d_stall": 35998
+     },
+     "+3": {
+      "cycles": 158430,
+      "retired": 53148,
+      "d_beats": 17999,
+      "d_write_beats": 1287,
+      "i_stall": 1696,
+      "d_stall": 89995
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 100252,
+      "retired": 52571,
+      "d_beats": 17048,
+      "d_write_beats": 509,
+      "i_stall": 254,
+      "d_stall": 34096
+     },
+     "+3": {
+      "cycles": 151996,
+      "retired": 52571,
+      "d_beats": 17048,
+      "d_write_beats": 509,
+      "i_stall": 866,
+      "d_stall": 85240
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 101241,
+      "retired": 52571,
+      "d_beats": 17048,
+      "d_write_beats": 509,
+      "i_stall": 1400,
+      "d_stall": 34096
+     },
+     "+3": {
+      "cycles": 152841,
+      "retired": 52571,
+      "d_beats": 17048,
+      "d_write_beats": 509,
+      "i_stall": 1868,
+      "d_stall": 85240
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 92016,
+      "retired": 49964,
+      "d_beats": 16038,
+      "d_write_beats": 1627,
+      "i_stall": 249,
+      "d_stall": 32076
+     },
+     "+3": {
+      "cycles": 140706,
+      "retired": 49964,
+      "d_beats": 16038,
+      "d_write_beats": 1627,
+      "i_stall": 849,
+      "d_stall": 80190
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 88743,
+      "retired": 50401,
+      "d_beats": 14435,
+      "d_write_beats": 660,
+      "i_stall": 261,
+      "d_stall": 28870
+     },
+     "+3": {
+      "cycles": 132624,
+      "retired": 50401,
+      "d_beats": 14435,
+      "d_write_beats": 660,
+      "i_stall": 855,
+      "d_stall": 72175
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 90265,
+      "retired": 50398,
+      "d_beats": 14432,
+      "d_write_beats": 660,
+      "i_stall": 2605,
+      "d_stall": 28864
+     },
+     "+3": {
+      "cycles": 133969,
+      "retired": 50398,
+      "d_beats": 14432,
+      "d_write_beats": 660,
+      "i_stall": 3028,
+      "d_stall": 72160
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 91946,
+      "retired": 49960,
+      "d_beats": 16034,
+      "d_write_beats": 1627,
+      "i_stall": 254,
+      "d_stall": 32068
+     },
+     "+3": {
+      "cycles": 140480,
+      "retired": 49960,
+      "d_beats": 16034,
+      "d_write_beats": 1627,
+      "i_stall": 707,
+      "d_stall": 80170
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 86985,
+      "retired": 48854,
+      "d_beats": 14435,
+      "d_write_beats": 660,
+      "i_stall": 290,
+      "d_stall": 28870
+     },
+     "+3": {
+      "cycles": 130818,
+      "retired": 48854,
+      "d_beats": 14435,
+      "d_write_beats": 660,
+      "i_stall": 836,
+      "d_stall": 72175
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 88529,
+      "retired": 48851,
+      "d_beats": 14432,
+      "d_write_beats": 660,
+      "i_stall": 1841,
+      "d_stall": 28864
+     },
+     "+3": {
+      "cycles": 132233,
+      "retired": 48851,
+      "d_beats": 14432,
+      "d_write_beats": 660,
+      "i_stall": 2261,
+      "d_stall": 72160
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 186229,
+      "retired": 80617,
+      "d_beats": 33056,
+      "d_write_beats": 272,
+      "i_stall": 125,
+      "d_stall": 66112
+     },
+     "+3": {
+      "cycles": 285637,
+      "retired": 80617,
+      "d_beats": 33056,
+      "d_write_beats": 272,
+      "i_stall": 371,
+      "d_stall": 165280
+     }
+    }
+   },
+   "sb": {
+    "B1": {
+     "+0": {
+      "cycles": 1373781,
+      "retired": 1204147,
+      "d_beats": 44628,
+      "d_write_beats": 1909,
+      "i_stall": 50112,
+      "d_stall": 10117
+     },
+     "+3": {
+      "cycles": 1393336,
+      "retired": 1204147,
+      "d_beats": 44608,
+      "d_write_beats": 1909,
+      "i_stall": 50506,
+      "d_stall": 29284
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 190446,
+      "retired": 125471,
+      "d_beats": 44946,
+      "d_write_beats": 1116,
+      "i_stall": 6813,
+      "d_stall": 8710
+     },
+     "+3": {
+      "cycles": 208801,
+      "retired": 125471,
+      "d_beats": 43107,
+      "d_write_beats": 1116,
+      "i_stall": 7265,
+      "d_stall": 26650
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 164060,
+      "retired": 114209,
+      "d_beats": 44797,
+      "d_write_beats": 1111,
+      "i_stall": 379,
+      "d_stall": 8203
+     },
+     "+3": {
+      "cycles": 183724,
+      "retired": 114209,
+      "d_beats": 39786,
+      "d_write_beats": 1111,
+      "i_stall": 808,
+      "d_stall": 27444
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 124400,
+      "retired": 83176,
+      "d_beats": 34153,
+      "d_write_beats": 272,
+      "i_stall": 330,
+      "d_stall": 1494
+     },
+     "+3": {
+      "cycles": 165642,
+      "retired": 83176,
+      "d_beats": 33401,
+      "d_write_beats": 272,
+      "i_stall": 575,
+      "d_stall": 42494
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 127586,
+      "retired": 80617,
+      "d_beats": 34089,
+      "d_write_beats": 272,
+      "i_stall": 6226,
+      "d_stall": 1343
+     },
+     "+3": {
+      "cycles": 171034,
+      "retired": 80617,
+      "d_beats": 33127,
+      "d_write_beats": 272,
+      "i_stall": 6485,
+      "d_stall": 44535
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 129238,
+      "retired": 83492,
+      "d_beats": 35510,
+      "d_write_beats": 1309,
+      "i_stall": 597,
+      "d_stall": 4190
+     },
+     "+3": {
+      "cycles": 175233,
+      "retired": 83492,
+      "d_beats": 35293,
+      "d_write_beats": 1309,
+      "i_stall": 847,
+      "d_stall": 49941
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 71613,
+      "retired": 57437,
+      "d_beats": 23772,
+      "d_write_beats": 700,
+      "i_stall": 3209,
+      "d_stall": 6361
+     },
+     "+3": {
+      "cycles": 121517,
+      "retired": 57437,
+      "d_beats": 23067,
+      "d_write_beats": 700,
+      "i_stall": 3631,
+      "d_stall": 55843
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 64915,
+      "retired": 56017,
+      "d_beats": 23085,
+      "d_write_beats": 1336,
+      "i_stall": 262,
+      "d_stall": 4447
+     },
+     "+3": {
+      "cycles": 122304,
+      "retired": 56017,
+      "d_beats": 22479,
+      "d_write_beats": 1336,
+      "i_stall": 671,
+      "d_stall": 61463
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 76793,
+      "retired": 63677,
+      "d_beats": 23759,
+      "d_write_beats": 1717,
+      "i_stall": 522,
+      "d_stall": 5852
+     },
+     "+3": {
+      "cycles": 119565,
+      "retired": 63677,
+      "d_beats": 23208,
+      "d_write_beats": 1717,
+      "i_stall": 987,
+      "d_stall": 48174
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 71544,
+      "retired": 53148,
+      "d_beats": 20924,
+      "d_write_beats": 1287,
+      "i_stall": 286,
+      "d_stall": 4509
+     },
+     "+3": {
+      "cycles": 110013,
+      "retired": 53148,
+      "d_beats": 19979,
+      "d_write_beats": 1287,
+      "i_stall": 1225,
+      "d_stall": 42054
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 70505,
+      "retired": 54097,
+      "d_beats": 19317,
+      "d_write_beats": 505,
+      "i_stall": 295,
+      "d_stall": 2573
+     },
+     "+3": {
+      "cycles": 101426,
+      "retired": 54097,
+      "d_beats": 18565,
+      "d_write_beats": 505,
+      "i_stall": 1325,
+      "d_stall": 32479
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 71544,
+      "retired": 54097,
+      "d_beats": 19360,
+      "d_write_beats": 505,
+      "i_stall": 1356,
+      "d_stall": 2549
+     },
+     "+3": {
+      "cycles": 99415,
+      "retired": 54097,
+      "d_beats": 18516,
+      "d_write_beats": 505,
+      "i_stall": 2191,
+      "d_stall": 29693
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 72540,
+      "retired": 53148,
+      "d_beats": 20801,
+      "d_write_beats": 1287,
+      "i_stall": 1196,
+      "d_stall": 4599
+     },
+     "+3": {
+      "cycles": 108625,
+      "retired": 53148,
+      "d_beats": 20007,
+      "d_write_beats": 1287,
+      "i_stall": 1966,
+      "d_stall": 39920
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 69727,
+      "retired": 52571,
+      "d_beats": 19815,
+      "d_write_beats": 509,
+      "i_stall": 263,
+      "d_stall": 3562
+     },
+     "+3": {
+      "cycles": 104326,
+      "retired": 52571,
+      "d_beats": 18703,
+      "d_write_beats": 509,
+      "i_stall": 1196,
+      "d_stall": 37269
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 70680,
+      "retired": 52571,
+      "d_beats": 19815,
+      "d_write_beats": 509,
+      "i_stall": 1409,
+      "d_stall": 3524
+     },
+     "+3": {
+      "cycles": 99683,
+      "retired": 52571,
+      "d_beats": 18621,
+      "d_write_beats": 509,
+      "i_stall": 2091,
+      "d_stall": 31855
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 66268,
+      "retired": 49964,
+      "d_beats": 18927,
+      "d_write_beats": 1627,
+      "i_stall": 253,
+      "d_stall": 6330
+     },
+     "+3": {
+      "cycles": 89390,
+      "retired": 49964,
+      "d_beats": 17349,
+      "d_write_beats": 1627,
+      "i_stall": 1033,
+      "d_stall": 28747
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 63727,
+      "retired": 50401,
+      "d_beats": 17338,
+      "d_write_beats": 660,
+      "i_stall": 268,
+      "d_stall": 3845
+     },
+     "+3": {
+      "cycles": 80199,
+      "retired": 50401,
+      "d_beats": 16409,
+      "d_write_beats": 660,
+      "i_stall": 1031,
+      "d_stall": 19627
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 66216,
+      "retired": 50398,
+      "d_beats": 17544,
+      "d_write_beats": 660,
+      "i_stall": 2617,
+      "d_stall": 4115
+     },
+     "+3": {
+      "cycles": 81969,
+      "retired": 50398,
+      "d_beats": 16405,
+      "d_write_beats": 660,
+      "i_stall": 3225,
+      "d_stall": 19337
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 66451,
+      "retired": 49960,
+      "d_beats": 18976,
+      "d_write_beats": 1627,
+      "i_stall": 266,
+      "d_stall": 6561
+     },
+     "+3": {
+      "cycles": 89358,
+      "retired": 49960,
+      "d_beats": 17354,
+      "d_write_beats": 1627,
+      "i_stall": 889,
+      "d_stall": 28927
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 62705,
+      "retired": 48854,
+      "d_beats": 17436,
+      "d_write_beats": 660,
+      "i_stall": 295,
+      "d_stall": 4581
+     },
+     "+3": {
+      "cycles": 80626,
+      "retired": 48854,
+      "d_beats": 16202,
+      "d_write_beats": 660,
+      "i_stall": 997,
+      "d_stall": 21847
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 64454,
+      "retired": 48851,
+      "d_beats": 17574,
+      "d_write_beats": 660,
+      "i_stall": 1858,
+      "d_stall": 4772
+     },
+     "+3": {
+      "cycles": 80042,
+      "retired": 48851,
+      "d_beats": 16196,
+      "d_write_beats": 660,
+      "i_stall": 2496,
+      "d_stall": 19765
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 121627,
+      "retired": 80617,
+      "d_beats": 34089,
+      "d_write_beats": 272,
+      "i_stall": 126,
+      "d_stall": 1509
+     },
+     "+3": {
+      "cycles": 165209,
+      "retired": 80617,
+      "d_beats": 33123,
+      "d_write_beats": 272,
+      "i_stall": 444,
+      "d_stall": 44779
+     }
+    }
+   },
+   "wb4": {
+    "B1": {
+     "+0": {
+      "cycles": 1370204,
+      "retired": 1204147,
+      "d_beats": 44629,
+      "d_write_beats": 1910,
+      "i_stall": 50113,
+      "d_stall": 6282
+     },
+     "+3": {
+      "cycles": 1383769,
+      "retired": 1204147,
+      "d_beats": 44564,
+      "d_write_beats": 1911,
+      "i_stall": 50540,
+      "d_stall": 19423
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 188180,
+      "retired": 125471,
+      "d_beats": 44931,
+      "d_write_beats": 1117,
+      "i_stall": 6812,
+      "d_stall": 6425
+     },
+     "+3": {
+      "cycles": 202111,
+      "retired": 125471,
+      "d_beats": 43049,
+      "d_write_beats": 1118,
+      "i_stall": 7307,
+      "d_stall": 19861
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 161824,
+      "retired": 114209,
+      "d_beats": 44798,
+      "d_write_beats": 1112,
+      "i_stall": 380,
+      "d_stall": 5964
+     },
+     "+3": {
+      "cycles": 176886,
+      "retired": 114209,
+      "d_beats": 38738,
+      "d_write_beats": 1113,
+      "i_stall": 851,
+      "d_stall": 20558
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 123858,
+      "retired": 83176,
+      "d_beats": 34153,
+      "d_write_beats": 272,
+      "i_stall": 330,
+      "d_stall": 950
+     },
+     "+3": {
+      "cycles": 164251,
+      "retired": 83176,
+      "d_beats": 33221,
+      "d_write_beats": 272,
+      "i_stall": 581,
+      "d_stall": 41095
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 127044,
+      "retired": 80617,
+      "d_beats": 34090,
+      "d_write_beats": 273,
+      "i_stall": 6226,
+      "d_stall": 799
+     },
+     "+3": {
+      "cycles": 169823,
+      "retired": 80617,
+      "d_beats": 32952,
+      "d_write_beats": 274,
+      "i_stall": 6497,
+      "d_stall": 43310
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 126338,
+      "retired": 83492,
+      "d_beats": 35511,
+      "d_write_beats": 1310,
+      "i_stall": 596,
+      "d_stall": 1287
+     },
+     "+3": {
+      "cycles": 171244,
+      "retired": 83492,
+      "d_beats": 34497,
+      "d_write_beats": 1311,
+      "i_stall": 867,
+      "d_stall": 45923
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 70307,
+      "retired": 57437,
+      "d_beats": 23770,
+      "d_write_beats": 701,
+      "i_stall": 3209,
+      "d_stall": 4927
+     },
+     "+3": {
+      "cycles": 116102,
+      "retired": 57437,
+      "d_beats": 22409,
+      "d_write_beats": 702,
+      "i_stall": 3643,
+      "d_stall": 50288
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 63094,
+      "retired": 56017,
+      "d_beats": 23086,
+      "d_write_beats": 1337,
+      "i_stall": 261,
+      "d_stall": 1728
+     },
+     "+3": {
+      "cycles": 115457,
+      "retired": 56017,
+      "d_beats": 21595,
+      "d_write_beats": 1337,
+      "i_stall": 691,
+      "d_stall": 53798
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 74252,
+      "retired": 63677,
+      "d_beats": 23760,
+      "d_write_beats": 1718,
+      "i_stall": 520,
+      "d_stall": 2410
+     },
+     "+3": {
+      "cycles": 111327,
+      "retired": 63677,
+      "d_beats": 22409,
+      "d_write_beats": 1719,
+      "i_stall": 1026,
+      "d_stall": 39089
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 69605,
+      "retired": 53148,
+      "d_beats": 20924,
+      "d_write_beats": 1288,
+      "i_stall": 287,
+      "d_stall": 1925
+     },
+     "+3": {
+      "cycles": 101393,
+      "retired": 53148,
+      "d_beats": 18791,
+      "d_write_beats": 1288,
+      "i_stall": 1295,
+      "d_stall": 32716
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 69502,
+      "retired": 54097,
+      "d_beats": 19318,
+      "d_write_beats": 506,
+      "i_stall": 296,
+      "d_stall": 1563
+     },
+     "+3": {
+      "cycles": 99297,
+      "retired": 54097,
+      "d_beats": 18285,
+      "d_write_beats": 507,
+      "i_stall": 1381,
+      "d_stall": 30279
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 70537,
+      "retired": 54097,
+      "d_beats": 19361,
+      "d_write_beats": 506,
+      "i_stall": 1355,
+      "d_stall": 1539
+     },
+     "+3": {
+      "cycles": 97150,
+      "retired": 54097,
+      "d_beats": 18251,
+      "d_write_beats": 507,
+      "i_stall": 2245,
+      "d_stall": 27305
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 70601,
+      "retired": 53148,
+      "d_beats": 20802,
+      "d_write_beats": 1288,
+      "i_stall": 1196,
+      "d_stall": 2018
+     },
+     "+3": {
+      "cycles": 99802,
+      "retired": 53148,
+      "d_beats": 18783,
+      "d_write_beats": 1289,
+      "i_stall": 2031,
+      "d_stall": 30387
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 68713,
+      "retired": 52571,
+      "d_beats": 19816,
+      "d_write_beats": 510,
+      "i_stall": 267,
+      "d_stall": 2544
+     },
+     "+3": {
+      "cycles": 101940,
+      "retired": 52571,
+      "d_beats": 18548,
+      "d_write_beats": 511,
+      "i_stall": 1294,
+      "d_stall": 34786
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 69665,
+      "retired": 52571,
+      "d_beats": 19816,
+      "d_write_beats": 510,
+      "i_stall": 1408,
+      "d_stall": 2506
+     },
+     "+3": {
+      "cycles": 97562,
+      "retired": 52571,
+      "d_beats": 18520,
+      "d_write_beats": 511,
+      "i_stall": 2132,
+      "d_stall": 29686
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 63645,
+      "retired": 49964,
+      "d_beats": 18930,
+      "d_write_beats": 1628,
+      "i_stall": 252,
+      "d_stall": 2931
+     },
+     "+3": {
+      "cycles": 81077,
+      "retired": 49964,
+      "d_beats": 16666,
+      "d_write_beats": 1629,
+      "i_stall": 1112,
+      "d_stall": 19533
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 62409,
+      "retired": 50401,
+      "d_beats": 17339,
+      "d_write_beats": 661,
+      "i_stall": 270,
+      "d_stall": 2523
+     },
+     "+3": {
+      "cycles": 76764,
+      "retired": 50401,
+      "d_beats": 16133,
+      "d_write_beats": 662,
+      "i_stall": 1119,
+      "d_stall": 16072
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 64839,
+      "retired": 50398,
+      "d_beats": 17544,
+      "d_write_beats": 660,
+      "i_stall": 2619,
+      "d_stall": 2733
+     },
+     "+3": {
+      "cycles": 78582,
+      "retired": 50398,
+      "d_beats": 16194,
+      "d_write_beats": 660,
+      "i_stall": 3234,
+      "d_stall": 15875
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 63785,
+      "retired": 49960,
+      "d_beats": 18976,
+      "d_write_beats": 1627,
+      "i_stall": 265,
+      "d_stall": 3129
+     },
+     "+3": {
+      "cycles": 80958,
+      "retired": 49960,
+      "d_beats": 16679,
+      "d_write_beats": 1627,
+      "i_stall": 934,
+      "d_stall": 19643
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 61353,
+      "retired": 48854,
+      "d_beats": 17437,
+      "d_write_beats": 661,
+      "i_stall": 298,
+      "d_stall": 3224
+     },
+     "+3": {
+      "cycles": 77735,
+      "retired": 48854,
+      "d_beats": 15933,
+      "d_write_beats": 662,
+      "i_stall": 1055,
+      "d_stall": 18896
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 63091,
+      "retired": 48851,
+      "d_beats": 17575,
+      "d_write_beats": 661,
+      "i_stall": 1860,
+      "d_stall": 3399
+     },
+     "+3": {
+      "cycles": 77341,
+      "retired": 48851,
+      "d_beats": 16003,
+      "d_write_beats": 662,
+      "i_stall": 2524,
+      "d_stall": 16991
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 121086,
+      "retired": 80617,
+      "d_beats": 34090,
+      "d_write_beats": 273,
+      "i_stall": 127,
+      "d_stall": 965
+     },
+     "+3": {
+      "cycles": 163997,
+      "retired": 80617,
+      "d_beats": 32945,
+      "d_write_beats": 274,
+      "i_stall": 464,
+      "d_stall": 43545
+     }
+    }
+   },
+   "lc16": {
+    "B1": {
+     "+0": {
+      "cycles": 1373514,
+      "retired": 1204147,
+      "d_beats": 39553,
+      "d_write_beats": 1909,
+      "i_stall": 50112,
+      "d_stall": 9850
+     },
+     "+3": {
+      "cycles": 1392156,
+      "retired": 1204147,
+      "d_beats": 39545,
+      "d_write_beats": 1909,
+      "i_stall": 50506,
+      "d_stall": 28104
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 188757,
+      "retired": 125471,
+      "d_beats": 37459,
+      "d_write_beats": 1116,
+      "i_stall": 6813,
+      "d_stall": 7021
+     },
+     "+3": {
+      "cycles": 202385,
+      "retired": 125471,
+      "d_beats": 37311,
+      "d_write_beats": 1116,
+      "i_stall": 7265,
+      "d_stall": 20234
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 162535,
+      "retired": 114209,
+      "d_beats": 37939,
+      "d_write_beats": 1111,
+      "i_stall": 379,
+      "d_stall": 6678
+     },
+     "+3": {
+      "cycles": 177290,
+      "retired": 114209,
+      "d_beats": 37269,
+      "d_write_beats": 1111,
+      "i_stall": 808,
+      "d_stall": 21010
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 123918,
+      "retired": 83176,
+      "d_beats": 28205,
+      "d_write_beats": 272,
+      "i_stall": 330,
+      "d_stall": 1012
+     },
+     "+3": {
+      "cycles": 133351,
+      "retired": 83176,
+      "d_beats": 28120,
+      "d_write_beats": 272,
+      "i_stall": 575,
+      "d_stall": 10203
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 127192,
+      "retired": 80617,
+      "d_beats": 27899,
+      "d_write_beats": 272,
+      "i_stall": 6226,
+      "d_stall": 949
+     },
+     "+3": {
+      "cycles": 134161,
+      "retired": 80617,
+      "d_beats": 27867,
+      "d_write_beats": 272,
+      "i_stall": 6485,
+      "d_stall": 7662
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 128829,
+      "retired": 83492,
+      "d_beats": 29393,
+      "d_write_beats": 1309,
+      "i_stall": 597,
+      "d_stall": 3781
+     },
+     "+3": {
+      "cycles": 144045,
+      "retired": 83492,
+      "d_beats": 29358,
+      "d_write_beats": 1309,
+      "i_stall": 847,
+      "d_stall": 18753
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 69122,
+      "retired": 57437,
+      "d_beats": 16774,
+      "d_write_beats": 700,
+      "i_stall": 3209,
+      "d_stall": 3897
+     },
+     "+3": {
+      "cycles": 84750,
+      "retired": 57437,
+      "d_beats": 16667,
+      "d_write_beats": 700,
+      "i_stall": 3634,
+      "d_stall": 19100
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 64536,
+      "retired": 56017,
+      "d_beats": 16726,
+      "d_write_beats": 1336,
+      "i_stall": 262,
+      "d_stall": 4068
+     },
+     "+3": {
+      "cycles": 88081,
+      "retired": 56017,
+      "d_beats": 16614,
+      "d_write_beats": 1336,
+      "i_stall": 675,
+      "d_stall": 27236
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 76431,
+      "retired": 63677,
+      "d_beats": 17390,
+      "d_write_beats": 1717,
+      "i_stall": 522,
+      "d_stall": 5495
+     },
+     "+3": {
+      "cycles": 92727,
+      "retired": 63677,
+      "d_beats": 17304,
+      "d_write_beats": 1717,
+      "i_stall": 959,
+      "d_stall": 21369
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 70745,
+      "retired": 53148,
+      "d_beats": 14021,
+      "d_write_beats": 1287,
+      "i_stall": 288,
+      "d_stall": 3708
+     },
+     "+3": {
+      "cycles": 81574,
+      "retired": 53148,
+      "d_beats": 13856,
+      "d_write_beats": 1287,
+      "i_stall": 1198,
+      "d_stall": 13642
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 69765,
+      "retired": 54097,
+      "d_beats": 12884,
+      "d_write_beats": 505,
+      "i_stall": 291,
+      "d_stall": 1837
+     },
+     "+3": {
+      "cycles": 75887,
+      "retired": 54097,
+      "d_beats": 12753,
+      "d_write_beats": 505,
+      "i_stall": 1166,
+      "d_stall": 7099
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 70850,
+      "retired": 54097,
+      "d_beats": 12730,
+      "d_write_beats": 505,
+      "i_stall": 1358,
+      "d_stall": 1853
+     },
+     "+3": {
+      "cycles": 76681,
+      "retired": 54097,
+      "d_beats": 12696,
+      "d_write_beats": 505,
+      "i_stall": 2127,
+      "d_stall": 6989
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 71612,
+      "retired": 53148,
+      "d_beats": 13935,
+      "d_write_beats": 1287,
+      "i_stall": 1198,
+      "d_stall": 3669
+     },
+     "+3": {
+      "cycles": 81937,
+      "retired": 53148,
+      "d_beats": 13824,
+      "d_write_beats": 1287,
+      "i_stall": 1939,
+      "d_stall": 13259
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 68451,
+      "retired": 52571,
+      "d_beats": 12739,
+      "d_write_beats": 509,
+      "i_stall": 263,
+      "d_stall": 2242
+     },
+     "+3": {
+      "cycles": 75155,
+      "retired": 52571,
+      "d_beats": 12666,
+      "d_write_beats": 509,
+      "i_stall": 1154,
+      "d_stall": 8098
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 69373,
+      "retired": 52571,
+      "d_beats": 12823,
+      "d_write_beats": 509,
+      "i_stall": 1409,
+      "d_stall": 2156
+     },
+     "+3": {
+      "cycles": 75484,
+      "retired": 52571,
+      "d_beats": 12706,
+      "d_write_beats": 509,
+      "i_stall": 2075,
+      "d_stall": 7612
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 65332,
+      "retired": 49964,
+      "d_beats": 12284,
+      "d_write_beats": 1627,
+      "i_stall": 252,
+      "d_stall": 5395
+     },
+     "+3": {
+      "cycles": 76459,
+      "retired": 49964,
+      "d_beats": 12201,
+      "d_write_beats": 1627,
+      "i_stall": 1025,
+      "d_stall": 15824
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 62831,
+      "retired": 50401,
+      "d_beats": 10709,
+      "d_write_beats": 660,
+      "i_stall": 268,
+      "d_stall": 2949
+     },
+     "+3": {
+      "cycles": 69094,
+      "retired": 50401,
+      "d_beats": 10654,
+      "d_write_beats": 660,
+      "i_stall": 1007,
+      "d_stall": 8546
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 65287,
+      "retired": 50398,
+      "d_beats": 10985,
+      "d_write_beats": 660,
+      "i_stall": 2617,
+      "d_stall": 3130
+     },
+     "+3": {
+      "cycles": 71458,
+      "retired": 50398,
+      "d_beats": 10919,
+      "d_write_beats": 660,
+      "i_stall": 3225,
+      "d_stall": 8770
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 65487,
+      "retired": 49960,
+      "d_beats": 12575,
+      "d_write_beats": 1627,
+      "i_stall": 263,
+      "d_stall": 5600
+     },
+     "+3": {
+      "cycles": 76762,
+      "retired": 49960,
+      "d_beats": 12459,
+      "d_write_beats": 1627,
+      "i_stall": 875,
+      "d_stall": 16345
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 61458,
+      "retired": 48854,
+      "d_beats": 10521,
+      "d_write_beats": 660,
+      "i_stall": 295,
+      "d_stall": 3319
+     },
+     "+3": {
+      "cycles": 68305,
+      "retired": 48854,
+      "d_beats": 10471,
+      "d_write_beats": 660,
+      "i_stall": 998,
+      "d_stall": 9510
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 63639,
+      "retired": 48851,
+      "d_beats": 11105,
+      "d_write_beats": 660,
+      "i_stall": 1857,
+      "d_stall": 3958
+     },
+     "+3": {
+      "cycles": 71235,
+      "retired": 48851,
+      "d_beats": 11043,
+      "d_write_beats": 660,
+      "i_stall": 2492,
+      "d_stall": 10962
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 121081,
+      "retired": 80617,
+      "d_beats": 27898,
+      "d_write_beats": 272,
+      "i_stall": 126,
+      "d_stall": 963
+     },
+     "+3": {
+      "cycles": 130737,
+      "retired": 80617,
+      "d_beats": 27772,
+      "d_write_beats": 272,
+      "i_stall": 444,
+      "d_stall": 10307
+     }
+    }
+   },
+   "wb4lc16": {
+    "B1": {
+     "+0": {
+      "cycles": 1369937,
+      "retired": 1204147,
+      "d_beats": 39554,
+      "d_write_beats": 1910,
+      "i_stall": 50113,
+      "d_stall": 6015
+     },
+     "+3": {
+      "cycles": 1382229,
+      "retired": 1204147,
+      "d_beats": 39493,
+      "d_write_beats": 1911,
+      "i_stall": 50540,
+      "d_stall": 17883
+     }
+    },
+    "X1": {
+     "+0": {
+      "cycles": 186516,
+      "retired": 125471,
+      "d_beats": 37452,
+      "d_write_beats": 1117,
+      "i_stall": 6812,
+      "d_stall": 4761
+     },
+     "+3": {
+      "cycles": 196649,
+      "retired": 125471,
+      "d_beats": 37276,
+      "d_write_beats": 1118,
+      "i_stall": 7307,
+      "d_stall": 14399
+     }
+    },
+    "X2": {
+     "+0": {
+      "cycles": 160300,
+      "retired": 114209,
+      "d_beats": 37940,
+      "d_write_beats": 1112,
+      "i_stall": 380,
+      "d_stall": 4440
+     },
+     "+3": {
+      "cycles": 170283,
+      "retired": 114209,
+      "d_beats": 36987,
+      "d_write_beats": 1113,
+      "i_stall": 851,
+      "d_stall": 13955
+     }
+    },
+    "XP1-sw": {
+     "+0": {
+      "cycles": 123376,
+      "retired": 83176,
+      "d_beats": 28205,
+      "d_write_beats": 272,
+      "i_stall": 330,
+      "d_stall": 468
+     },
+     "+3": {
+      "cycles": 131940,
+      "retired": 83176,
+      "d_beats": 28081,
+      "d_write_beats": 272,
+      "i_stall": 581,
+      "d_stall": 8784
+     }
+    },
+    "XP1-zbkb": {
+     "+0": {
+      "cycles": 126650,
+      "retired": 80617,
+      "d_beats": 27900,
+      "d_write_beats": 273,
+      "i_stall": 6226,
+      "d_stall": 405
+     },
+     "+3": {
+      "cycles": 132602,
+      "retired": 80617,
+      "d_beats": 27856,
+      "d_write_beats": 274,
+      "i_stall": 6497,
+      "d_stall": 6089
+     }
+    },
+    "XP1": {
+     "+0": {
+      "cycles": 125968,
+      "retired": 83492,
+      "d_beats": 29394,
+      "d_write_beats": 1310,
+      "i_stall": 596,
+      "d_stall": 917
+     },
+     "+3": {
+      "cycles": 136129,
+      "retired": 83492,
+      "d_beats": 29217,
+      "d_write_beats": 1311,
+      "i_stall": 867,
+      "d_stall": 10808
+     }
+    },
+    "XP2-sw": {
+     "+0": {
+      "cycles": 67909,
+      "retired": 57437,
+      "d_beats": 16804,
+      "d_write_beats": 701,
+      "i_stall": 3209,
+      "d_stall": 2566
+     },
+     "+3": {
+      "cycles": 79284,
+      "retired": 57437,
+      "d_beats": 16333,
+      "d_write_beats": 702,
+      "i_stall": 3643,
+      "d_stall": 13470
+     }
+    },
+    "XP2-tuned": {
+     "+0": {
+      "cycles": 62715,
+      "retired": 56017,
+      "d_beats": 16727,
+      "d_write_beats": 1337,
+      "i_stall": 261,
+      "d_stall": 1349
+     },
+     "+3": {
+      "cycles": 81620,
+      "retired": 56017,
+      "d_beats": 16354,
+      "d_write_beats": 1337,
+      "i_stall": 689,
+      "d_stall": 19863
+     }
+    },
+    "XP2": {
+     "+0": {
+      "cycles": 73890,
+      "retired": 63677,
+      "d_beats": 17391,
+      "d_write_beats": 1718,
+      "i_stall": 520,
+      "d_stall": 2053
+     },
+     "+3": {
+      "cycles": 84720,
+      "retired": 63677,
+      "d_beats": 17097,
+      "d_write_beats": 1719,
+      "i_stall": 1014,
+      "d_stall": 12431
+     }
+    },
+    "XP3-nc": {
+     "+0": {
+      "cycles": 68819,
+      "retired": 53148,
+      "d_beats": 14025,
+      "d_write_beats": 1288,
+      "i_stall": 289,
+      "d_stall": 1137
+     },
+     "+3": {
+      "cycles": 75099,
+      "retired": 53148,
+      "d_beats": 13741,
+      "d_write_beats": 1288,
+      "i_stall": 1284,
+      "d_stall": 6433
+     }
+    },
+    "XP3-sw-nc": {
+     "+0": {
+      "cycles": 68762,
+      "retired": 54097,
+      "d_beats": 12885,
+      "d_write_beats": 506,
+      "i_stall": 292,
+      "d_stall": 827
+     },
+     "+3": {
+      "cycles": 73529,
+      "retired": 54097,
+      "d_beats": 12728,
+      "d_write_beats": 507,
+      "i_stall": 1227,
+      "d_stall": 4665
+     }
+    },
+    "XP3-sw": {
+     "+0": {
+      "cycles": 69843,
+      "retired": 54097,
+      "d_beats": 12731,
+      "d_write_beats": 506,
+      "i_stall": 1357,
+      "d_stall": 843
+     },
+     "+3": {
+      "cycles": 74219,
+      "retired": 54097,
+      "d_beats": 12652,
+      "d_write_beats": 507,
+      "i_stall": 2188,
+      "d_stall": 4430
+     }
+    },
+    "XP3-tuned": {
+     "+0": {
+      "cycles": 69675,
+      "retired": 53148,
+      "d_beats": 13936,
+      "d_write_beats": 1288,
+      "i_stall": 1198,
+      "d_stall": 1090
+     },
+     "+3": {
+      "cycles": 75467,
+      "retired": 53148,
+      "d_beats": 13702,
+      "d_write_beats": 1289,
+      "i_stall": 1993,
+      "d_stall": 6090
+     }
+    },
+    "XP3-zbkb-nc": {
+     "+0": {
+      "cycles": 67437,
+      "retired": 52571,
+      "d_beats": 12740,
+      "d_write_beats": 510,
+      "i_stall": 267,
+      "d_stall": 1224
+     },
+     "+3": {
+      "cycles": 72790,
+      "retired": 52571,
+      "d_beats": 12634,
+      "d_write_beats": 511,
+      "i_stall": 1250,
+      "d_stall": 5637
+     }
+    },
+    "XP3-zbkb": {
+     "+0": {
+      "cycles": 68358,
+      "retired": 52571,
+      "d_beats": 12824,
+      "d_write_beats": 510,
+      "i_stall": 1408,
+      "d_stall": 1138
+     },
+     "+3": {
+      "cycles": 73099,
+      "retired": 52571,
+      "d_beats": 12646,
+      "d_write_beats": 511,
+      "i_stall": 2116,
+      "d_stall": 5179
+     }
+    },
+    "XP4-nc": {
+     "+0": {
+      "cycles": 62685,
+      "retired": 49964,
+      "d_beats": 12290,
+      "d_write_beats": 1628,
+      "i_stall": 251,
+      "d_stall": 1972
+     },
+     "+3": {
+      "cycles": 68354,
+      "retired": 49964,
+      "d_beats": 12051,
+      "d_write_beats": 1629,
+      "i_stall": 1104,
+      "d_stall": 6818
+     }
+    },
+    "XP4-sw-nc": {
+     "+0": {
+      "cycles": 61483,
+      "retired": 50401,
+      "d_beats": 10710,
+      "d_write_beats": 661,
+      "i_stall": 270,
+      "d_stall": 1597
+     },
+     "+3": {
+      "cycles": 66176,
+      "retired": 50401,
+      "d_beats": 10634,
+      "d_write_beats": 662,
+      "i_stall": 1085,
+      "d_stall": 5518
+     }
+    },
+    "XP4-sw": {
+     "+0": {
+      "cycles": 63948,
+      "retired": 50398,
+      "d_beats": 10985,
+      "d_write_beats": 660,
+      "i_stall": 2619,
+      "d_stall": 1786
+     },
+     "+3": {
+      "cycles": 68521,
+      "retired": 50398,
+      "d_beats": 10921,
+      "d_write_beats": 660,
+      "i_stall": 3234,
+      "d_stall": 5758
+     }
+    },
+    "XP4-tuned": {
+     "+0": {
+      "cycles": 62863,
+      "retired": 49960,
+      "d_beats": 12575,
+      "d_write_beats": 1627,
+      "i_stall": 262,
+      "d_stall": 2210
+     },
+     "+3": {
+      "cycles": 68938,
+      "retired": 49960,
+      "d_beats": 12331,
+      "d_write_beats": 1627,
+      "i_stall": 911,
+      "d_stall": 7646
+     }
+    },
+    "XP4-zbkb-nc": {
+     "+0": {
+      "cycles": 60111,
+      "retired": 48854,
+      "d_beats": 10522,
+      "d_write_beats": 661,
+      "i_stall": 298,
+      "d_stall": 1967
+     },
+     "+3": {
+      "cycles": 65577,
+      "retired": 48854,
+      "d_beats": 10414,
+      "d_write_beats": 662,
+      "i_stall": 1056,
+      "d_stall": 6723
+     }
+    },
+    "XP4-zbkb": {
+     "+0": {
+      "cycles": 62308,
+      "retired": 48851,
+      "d_beats": 11106,
+      "d_write_beats": 661,
+      "i_stall": 1859,
+      "d_stall": 2617
+     },
+     "+3": {
+      "cycles": 68720,
+      "retired": 48851,
+      "d_beats": 10971,
+      "d_write_beats": 662,
+      "i_stall": 2520,
+      "d_stall": 8374
+     }
+    },
+    "XP1-zbkb-nc": {
+     "+0": {
+      "cycles": 120540,
+      "retired": 80617,
+      "d_beats": 27899,
+      "d_write_beats": 273,
+      "i_stall": 127,
+      "d_stall": 419
+     },
+     "+3": {
+      "cycles": 128988,
+      "retired": 80617,
+      "d_beats": 27717,
+      "d_write_beats": 274,
+      "i_stall": 464,
+      "d_stall": 8536
+     }
+    }
+   }
+  }
+ },
+ "workload_image_sha256": {
+  "small": {
+   "XP1-zbkb": "aed383896d81a6decb37c87883486203b85c3d11db74fc94d76ded6daec3c006",
+   "XP1-zbkb-nc": "5eabcaaa279e33580029b561c3b20795a1487eee7f9e90da4d3994d170bfb283",
+   "XP3-zbkb": "95c98713f3bbcd64c16942c0dfc6e1bd9be72c0fac66c5d5e28bb63c515807f6",
+   "XP4-zbkb": "3c6d866034b24ba59cf86cffcb31c6b143a8b1ff5a9a86f31f3ffa01820d1036",
+   "XP3-zbkb-nc": "735510e17c4f07510e97f63190bdf4a7e3c149852a7542610271542ea80bc2e4",
+   "XP4-zbkb-nc": "1a61c347ab7f854cd213b174baea65f571f3367ea447ad11ed37da81b065d43c"
+  },
+  "large": {
+   "XP1-zbkb": "2a253dc05587e0d7bbf02dcd38a9d24bc8d012f1b520d45e4837204b9063e04d",
+   "XP1-zbkb-nc": "14756101ac581aec9899942f19adaae61a88f378a3d4ae3244a966173d570933",
+   "XP3-zbkb": "c2aa562c4a1991a664023ce2ebe147577efa4e7e20518f88d32ff01ab1cbc505",
+   "XP4-zbkb": "136a9491f5ffcb2ca29420548083ccaf012dece492b97ffb7718df22f2bcca57",
+   "XP3-zbkb-nc": "76394acad3ea88d8bf1cc3f02943852c3f67b76dbd90fb876934e20d37de4ddc",
+   "XP4-zbkb-nc": "f4222f6bfcb87604af75de303ed322567b6bf6b8facf4e4495749897b9ce0b3c"
+  }
+ },
+ "source_sha256": {
+  "linear_kernel.h": "b5e4e3838a3898782c9ec99b5c0c3ee2e048d38b692a503c37cba2756b2be5e6",
+  "build_workloads.py": "072ff65e25489df562aa724dd78358801817086841199a76f7093c488a8395e5",
+  "prepare.py": "c79104286797ca5ab39f04217ffd5de5429ca87b9c1b7a4eb4b96837d5b78c78"
+ }
+}

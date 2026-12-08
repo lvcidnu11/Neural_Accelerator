@@ -214,6 +214,29 @@ inline uint32_t pack4(int8_t q0,int8_t q1,int8_t q2,int8_t q3) {
 inline void store4(int8_t* p,uint32_t v) {
   __builtin_memcpy(__builtin_assume_aligned(p,4),&v,4);
 }
+#if defined(__riscv_zbkb)
+// P8: with Zbkb a row word is packw(packh(q0,q1),packh(q2,q3)), 3 instructions
+// instead of 9. packh reads only rs1[7:0]/rs2[7:0], so the requant8 result
+// needs no masking; packw leaves the word in bits 31:0 for sw.
+inline uint64_t zbkb_packh(uint64_t a,uint64_t b) {
+  uint64_t r; __asm__("packh %0,%1,%2" : "=r"(r) : "r"(a),"r"(b)); return r;
+}
+inline uint64_t zbkb_packw(uint64_t lo,uint64_t hi) {
+  uint64_t r; __asm__("packw %0,%1,%2" : "=r"(r) : "r"(lo),"r"(hi)); return r;
+}
+// Raw requant8 output (sign-extended INT8; only bits 7:0 matter to packh).
+// requant8 ignores rs1[63:32], so no low32 re-extension is needed either.
+inline uint64_t finish_bits(uint64_t acc,uint64_t params) {
+#if !defined(PROJECT_SCALAR_BASELINE)
+  return requant8_bits(acc,params);
+#else
+  return uint64_t(uint8_t(finish_packed(acc,params,nullptr)));
+#endif
+}
+inline uint32_t pack4_bits(uint64_t q0,uint64_t q1,uint64_t q2,uint64_t q3) {
+  return uint32_t(zbkb_packw(zbkb_packh(q0,q1),zbkb_packh(q2,q3)));
+}
+#endif
 // Word=true selects the P2 epilogue at compile time, so the hot loop carries
 // no extra flag and no byte-store fallback code. The two bodies are separate
 // functions: inlined together, GCC spilled two activation-row offsets in the
@@ -263,6 +286,20 @@ template<int R,bool Word=false> PROJECT_LINEAR_ATTR void linear_packed(
           }
         }
         if constexpr (Word) {
+#if defined(__riscv_zbkb)
+          // Channel pairs: each accumulator pair becomes one packh halfword
+          // as it dies, then packw joins the halves.
+          uint64_t low[R],words[R];
+          const uint64_t p0=params[channel],p1=params[channel+1];
+          #pragma GCC unroll 4
+          for (int r = 0; r < R; ++r)
+            low[r]=zbkb_packh(finish_bits(accumulators[0][r],p0),finish_bits(accumulators[1][r],p1));
+          const uint64_t p2=params[channel+2],p3=params[channel+3];
+          #pragma GCC unroll 4
+          for (int r = 0; r < R; ++r)
+            words[r]=zbkb_packw(low[r],
+              zbkb_packh(finish_bits(accumulators[2][r],p2),finish_bits(accumulators[3][r],p3)));
+#else
           // Channel-outer: each accumulator folds into its row word as it
           // dies, so the epilogue needs no more registers than the loop.
           uint32_t words[R];
@@ -275,9 +312,10 @@ template<int R,bool Word=false> PROJECT_LINEAR_ATTR void linear_packed(
               words[r] = c == 0 ? b : words[r] | (b << (8*c));
             }
           }
+#endif
           int8_t* y=output+row*n+channel;
           #pragma GCC unroll 4
-          for (int r = 0; r < R; ++r, y += n) store4(y,words[r]);
+          for (int r = 0; r < R; ++r, y += n) store4(y,uint32_t(words[r]));
         } else {
           #pragma GCC unroll 4
           for (int c = 0; c < 4; ++c) {
@@ -313,6 +351,11 @@ template<int R,bool Word=false> PROJECT_LINEAR_ATTR void linear_packed(
         }
         const uint64_t p0=params[c],p1=params[c+1],p2=params[c+2],p3=params[c+3];
         if constexpr (Word) {
+#if defined(__riscv_zbkb)
+          store4(y0+c,pack4_bits(finish_bits(a0,p0),finish_bits(a1,p1),finish_bits(a2,p2),finish_bits(a3,p3)));
+          store4(y1+c,pack4_bits(finish_bits(b0,p0),finish_bits(b1,p1),finish_bits(b2,p2),finish_bits(b3,p3)));
+          continue;
+#endif
           store4(y0+c,pack4(finish_packed(a0,p0,nullptr),finish_packed(a1,p1,nullptr),
                             finish_packed(a2,p2,nullptr),finish_packed(a3,p3,nullptr)));
           store4(y1+c,pack4(finish_packed(b0,p0,nullptr),finish_packed(b1,p1,nullptr),
@@ -340,6 +383,11 @@ template<int R,bool Word=false> PROJECT_LINEAR_ATTR void linear_packed(
         a2=mac(a2,va,wp[2]); a3=mac(a3,va,wp[3]);
       }
       if constexpr (Word) {
+#if defined(__riscv_zbkb)
+        store4(y0+c,pack4_bits(finish_bits(a0,params[c]),finish_bits(a1,params[c+1]),
+                               finish_bits(a2,params[c+2]),finish_bits(a3,params[c+3])));
+        continue;
+#endif
         store4(y0+c,pack4(finish_packed(a0,params[c],nullptr),finish_packed(a1,params[c+1],nullptr),
                           finish_packed(a2,params[c+2],nullptr),finish_packed(a3,params[c+3],nullptr)));
         continue;

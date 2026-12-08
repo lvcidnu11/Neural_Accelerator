@@ -299,6 +299,18 @@ def build_tile(tile_dir: Path, tile_name: str, compiler: Path):
                    "-march=rv64im_zicsr"],
         "XP4-sw-nc": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
                       "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64im_zicsr"],
+        # P8: the sw epilogue packed with Zbkb packh/packw. Needs a core staged
+        # with prepare.py --zbkb; other cores trap on the first packh.
+        "XP1-zbkb": ["-DPACKED_ROWS=1", "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64imc_zicsr_zbkb"],
+        "XP1-zbkb-nc": ["-DPACKED_ROWS=1", "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64im_zicsr_zbkb"],
+        "XP3-zbkb": ["-DPACKED_ROWS=3", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
+                     "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64imc_zicsr_zbkb"],
+        "XP4-zbkb": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
+                     "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64imc_zicsr_zbkb"],
+        "XP3-zbkb-nc": ["-DPACKED_ROWS=3", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
+                        "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64im_zicsr_zbkb"],
+        "XP4-zbkb-nc": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
+                        "-DPROJECT_PACKED_SW_EPILOGUE", "-march=rv64im_zicsr_zbkb"],
     }
     packed_results = {}
     for variant, flags in packed_variants.items():

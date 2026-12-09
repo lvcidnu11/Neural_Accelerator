@@ -1,0 +1,72 @@
+{
+  "experiment": "sw-layernorm-opt: Bit-exact non-linear operator and FC1-LUT software optimization for complete 12-block DeiT-Tiny (CPU and TPU paths)",
+  "date": "2026-12-09",
+  "optimizations": {
+    "layernorm": "qmac8 sum & sum-of-squares (8 int8s/insn, 236,400 qmac8 across 4,925 rows) + exact Barrett reciprocal (1 divu per 192 elements instead of 384 div/rem) + branchless correction + clip_fast + Zbkb 32-bit sw packing",
+    "softmax": "4x unrolled max + hoisted exp_base single-pass e_row buffer + Granlund-Montgomery zero-correction invariant division (inv = UINT64_MAX/sum + 1 for sum <= 2^28, exact Barrett fallback for larger sum; 1 divu per 197 elements) + Zbkb 32-bit sw packing with fused 3-byte padding",
+    "residual_and_embedding": "hoisted scale parameters + 256-entry exact scaled() LUTs (eliminating GCC's 36-insn/byte strict-aliasing reload of p.integer) + clip_fast + Zbkb 32-bit sw packing",
+    "fc1_gelu_lut_microkernel": "project_r4_groups_lut in gen_microkernel.py / linear_kernel.h (opt-in -DPROJECT_PACKED_ASM_LUT) running all 12 FC1+GELU layers (348.6M MACs) on the hand-scheduled .option norvc R=4 microkernel with zero load-use bubbles in the LUT epilogue",
+    "attention_data_movement": "64-bit word-packed V-transpose (sd) and 8-byte Q/K/context copies"
+  },
+  "verification": {
+    "host_ubsan_cpu_packed_opt": "PASS: 14 nodes, 12 blocks, 1000 exact logits, top1=38",
+    "host_ubsan_tpu_opt": "PASS: 14 nodes, 12 blocks, 1000 exact logits, top1=38",
+    "spike_cpu_xp4_mk_opt": "PASS: 14 stage hashes, 12 blocks, 1000 exact logits, top1=38",
+    "spike_tpu_opt": "PASS: 14 stage hashes, 12 blocks, 1000 exact logits, top1=38",
+    "verilator_rtl_project_r4_groups_lut": "8/8 pass across (4,8,8), (4,24,12), (8,56,16), (16,192,32) at wait=0 and wait=3 on P1+P7+P14 CV-Wally RTL",
+    "gen_microkernel_check": "PASS"
+  },
+  "cpu_xp4_mk_opt": {
+    "elf_sha256": "07b4f58a2d1503b5fa58669d7e26f552ed89cd7e6dc11f2857d473cf7a275f12",
+    "model_sha256": "02ee0549f5d15f93f225c388fe77e16f6a8ea9de367c1d9daae8fcf1ce34626a",
+    "retired": 357464126,
+    "before_retired_xp4_mk": 422319950,
+    "reduction_vs_xp4_mk_pct": 15.36,
+    "reduction_vs_x2_pct": 56.95,
+    "ratio_vs_b0": 25.50,
+    "useful_mac_per_cpu_instruction": 3.5072,
+    "mix": {
+      "load": 99551601,
+      "integer_other": 74102697,
+      "conditional_branch": 10669930,
+      "store": 4943484,
+      "jump": 32570,
+      "multiply": 4868699,
+      "divide_remainder": 12017,
+      "requant8": 5995912,
+      "qmac8": 157287216
+    }
+  },
+  "tpu_inline_hoist_opt": {
+    "elf_sha256": "f76a15db15cb024996eef7eb1727e312d8cb787833967cd762b94583c1bce296",
+    "model_sha256": "958de3ce3f1b421a6de6c25d2c132f46ae09d1728b000586a7e0848118a6ed01",
+    "retired": 158258477,
+    "before_retired_tpu": 214329448,
+    "reduction_vs_tpu_pct": 26.16,
+    "ratio_vs_b0": 57.60,
+    "useful_mac_per_cpu_instruction": 7.9217,
+    "mix": {
+      "integer_other": 96156126,
+      "load": 24045755,
+      "store": 9773950,
+      "conditional_branch": 17091969,
+      "jump": 6246,
+      "multiply": 4866153,
+      "divide_remainder": 12017,
+      "tpu_tile": 95225,
+      "qmac8": 236400,
+      "requant8": 5974636
+    }
+  },
+  "divide_reduction": {
+    "before": 3288324,
+    "after": 12017,
+    "reduction_factor": 273.64,
+    "reduction_pct": 99.63,
+    "breakdown_after": {
+      "layernorm_rows": 4925,
+      "softmax_rows": 7092
+    },
+    "end_to_end_idiv1_cycles_saved": 209683648
+  }
+}

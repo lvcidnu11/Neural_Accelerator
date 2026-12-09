@@ -24,6 +24,7 @@ def main():
     parser.add_argument('--packed-tuned',action='store_true')
     parser.add_argument('--packed-wide',action='store_true')
     parser.add_argument('--packed-mk',action='store_true')
+    parser.add_argument('--model-opt',action='store_true')
     a=parser.parse_args()
     if (a.packed_tuned or a.packed_wide or a.packed_mk) and not a.packed: parser.error('--packed-tuned/--packed-wide/--packed-mk require --packed')
     if a.packed_rows != 2 and not a.packed: parser.error('--packed-rows requires --packed')
@@ -31,7 +32,7 @@ def main():
     if a.scalar_baseline and a.tpu: parser.error('--scalar-baseline and --tpu are mutually exclusive')
     if a.hoist_tpu and not a.tpu: parser.error('--hoist-tpu requires --tpu')
     suffix=('-inline' if a.inline_linear else '')+('-hoist' if a.hoist_tpu else '')
-    suffix+=('-packed' if a.packed else '')+('-tuned' if a.packed_tuned else '')+('-wide' if a.packed_wide else '')+('-mk' if a.packed_mk else '')
+    suffix+=('-packed' if a.packed else '')+('-tuned' if a.packed_tuned else '')+('-wide' if a.packed_wide else '')+('-mk' if a.packed_mk else '')+('-opt' if a.model_opt else '')
     if a.packed_rows != 2: suffix+=f'-r{a.packed_rows}'
     out=BUILD/(a.target+('-ubsan' if a.sanitize else '')+('-scalar' if a.scalar_baseline else ('-tpu' if a.tpu else ''))+suffix);out.mkdir(parents=True,exist_ok=True)
     if a.target=='host': compiler='clang++';flags=base.COMMON+(['-fsanitize=undefined','-fno-sanitize-recover=all'] if a.sanitize else [])
@@ -48,6 +49,7 @@ def main():
     if a.packed_tuned: flags=flags+['-DPROJECT_PACKED_LEAN_EPILOGUE','-DPROJECT_PACKED_UNROLL']
     if a.packed_wide: flags=flags+['-DPROJECT_PACKED_WIDE_GATHER']
     if a.packed_mk: flags=flags+['-DPROJECT_PACKED_SW_EPILOGUE','-DPROJECT_PACKED_INTERLEAVE=768','-DPROJECT_PACKED_ASM_R4']
+    if a.model_opt: flags=flags+['-DPROJECT_MODEL_OPT'] + (['-DPROJECT_PACKED_ASM_LUT'] if a.packed_mk else [])
     # Packed variants need the packed-layout model from `export_model.py --packed`.
     MODEL=BUILD/'packed' if a.packed else BUILD
     if not (MODEL/'model.tflite').exists(): parser.error(f'missing {MODEL}/model.tflite; run export_model.py'+(' --packed' if a.packed else ''))

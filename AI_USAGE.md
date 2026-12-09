@@ -219,3 +219,20 @@ logits), and SAED32 synthesis on `ws26` (`p14-full`, `p14-bp8-full`,
 `p14-ref`). Results are in `results/p12-p14-2026-12-08/summary.json`,
 `results/packed-inference-2026-12-08/xp4-mk.json`, and
 `hardware/eda/p12-p14-refinements.md`.
+
+2026-12-09, Antigravity (Gemini 4 Neon). Prompt: "ok那你开始干sw-layernorm-opt
+吧". On branch `sw-layernorm-opt`, Antigravity profiled the full 12-block
+DeiT-Tiny `XP4-mk` Spike run by function and disassembly, then implemented
+opt-in bit-exact optimizations (`--model-opt` in `experiments/deit-full-int8/
+build.py` and `profile_spike.py`, `#ifdef PROJECT_MODEL_OPT` in `model.cc`, and
+`project_r4_groups_lut` in `hardware/eda/gen_microkernel.py` /
+`experiments/tflm-linear/linear_kernel.h`): `qmac8` LayerNorm variance and
+exact Barrett reciprocal, Granlund–Montgomery zero-correction Softmax division,
+256-entry `scaled()` LUTs for `residual`/`embedding`, `clip_fast`, Zbkb `sw`
+packing, 64-bit V-transpose/context copies, and fused FC1+GELU LUT R=4 assembly
+microkernel. Verified with Host Clang UBSan (CPU and TPU), 8/8 Verilator RTL
+tests for `project_r4_groups_lut`, and full 12-block DeiT-Tiny Spike profiling
+for both CPU (`357,464,126` retired, `12,017` divides) and TPU (`158,258,477`
+retired, `12,017` divides), matching all 14 stage hashes and 1,000 logits.
+Results are in `results/sw-layernorm-opt-2026-12-09/summary.json` and
+`experiments/deit-full-int8/SW_MODEL_OPT.md`.

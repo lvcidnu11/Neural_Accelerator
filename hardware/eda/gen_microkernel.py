@@ -132,8 +132,60 @@ def asm_r2():
     L += ["addi sp, sp, 96", "ret", ".size project_r2_groups, .-project_r2_groups", ".option pop", ".popsection"]
     return L
 
+def asm_r4_lut():
+    """R=4 microkernel with fused INT8 LUT epilogue (e.g. FC1+GELU); a6=groups, a7=lut+128."""
+    G_LUT, LUT = "a6", "a7"
+    L = [".pushsection .text.project_r4_groups_lut,\"ax\",@progbits", ".option push", ".option norvc",
+         ".balign 64", ".globl project_r4_groups_lut", ".type project_r4_groups_lut, @function",
+         "project_r4_groups_lut:", "addi sp, sp, -160"]
+    L += [f"sd {r}, {8*i}(sp)" for i, r in enumerate(SAVED)]
+    # stack: 0..112 saved regs; 120 = n = 4*groups; 128/136/144 loop bounds
+    L += [f"slli {WA}, {G_LUT}, 2", f"sd {WA}, 120(sp)",
+          f"addi {END}, {END}, -1", f"slli {END}, {END}, 5", f"sd {END}, 144(sp)",
+          f"andi {WA}, {END}, -{32*UNROLL}", f"sd {WA}, 136(sp)", f"sub {WA}, {END}, {WA}", f"sd {WA}, 128(sp)",
+          "3:", f"ld {END}, 136(sp)"]
+    L += [f"lw {ACC[c][0]}, {4*c}({BIAS})" for c in range(4)]
+    L += [f"add {END}, {END}, {WP}"]
+    for c in range(4):
+        L += [f"mv {ACC[c][r]}, {ACC[c][0]}" for r in (1, 2, 3)]
+    L += [f"ld {WA}, 0({WP})"] + [f"ld {ACT[r]}, {8*r}({AI})" for r in range(4)]
+    L += [f"beq {WP}, {END}, 5f", "1:"]
+    for j in range(UNROLL):
+        L += step(j, True)
+    L += [f"addi {WP}, {WP}, {32*UNROLL}", f"addi {AI}, {AI}, {32*UNROLL}", f"bne {WP}, {END}, 1b",
+          "5:", f"ld {END}, 128(sp)", f"add {END}, {END}, {WP}", f"beq {WP}, {END}, 2f", "4:"]
+    L += step(0, True) + [f"addi {WP}, {WP}, 32", f"addi {AI}, {AI}, 32", f"bne {WP}, {END}, 4b", "2:"]
+    L += step(0, False)
+    L += [f"ld {ACT[c]}, {8*c}({PAR})" for c in range(4)] + [f"ld {END}, 144(sp)"]
+    for c in range(4):
+        for r in range(4):
+            L += [f".insn r 0x0b, 0, 0x21, {ACC[c][r]}, {ACC[c][r]}, {ACT[c]}"]
+    L += [f"ld {WB}, 120(sp)", f"mv {WA}, {OUT}"]
+    for r in range(4):
+        L += [f"add {ACT[c]}, {LUT}, {ACC[c][r]}" for c in range(4)]
+        L += [f"lbu {ACC[c][r]}, 0({ACT[c]})" for c in range(4)]
+        L += [f"packh {ACC[0][r]}, {ACC[0][r]}, {ACC[1][r]}",
+              f"packh {ACC[2][r]}, {ACC[2][r]}, {ACC[3][r]}",
+              f"packw {ACC[0][r]}, {ACC[0][r]}, {ACC[2][r]}",
+              f"sw {ACC[0][r]}, 0({WA})"]
+        if r < 3:
+            L += [f"add {WA}, {WA}, {WB}"]
+    L += [f"sub {AI}, {AI}, {END}",
+          f"addi {WP}, {WP}, 32", f"addi {BIAS}, {BIAS}, 16", f"addi {PAR}, {PAR}, 32", f"addi {OUT}, {OUT}, 4",
+          f"addi {G_LUT}, {G_LUT}, -1", f"bnez {G_LUT}, 3b"]
+    L += [f"ld {r}, {8*i}(sp)" for i, r in enumerate(SAVED)]
+    L += ["addi sp, sp, 160", "ret", ".size project_r4_groups_lut, .-project_r4_groups_lut", ".option pop", ".popsection"]
+    return L
+
 def block():
-    return "\n".join([BEGIN, '__asm__(R"ASM(', *asm(), *asm_r2(), ')ASM");', END_MARK])
+    return "\n".join([
+        BEGIN,
+        '__asm__(R"ASM(', *asm(), *asm_r2(), ')ASM");',
+        '#ifdef PROJECT_PACKED_ASM_LUT',
+        '__asm__(R"ASM(', *asm_r4_lut(), ')ASM");',
+        '#endif',
+        END_MARK,
+    ])
 
 
 def main():

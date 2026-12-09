@@ -19,13 +19,14 @@ def main():
     parser.add_argument('--packed',action='store_true');parser.add_argument('--packed-tuned',action='store_true')
     parser.add_argument('--packed-rows',type=int,choices=[2,3,4],default=2)
     parser.add_argument('--packed-wide',action='store_true')
-    parser.add_argument('--packed-mk',action='store_true');a=parser.parse_args()
+    parser.add_argument('--packed-mk',action='store_true')
+    parser.add_argument('--model-opt',action='store_true');a=parser.parse_args()
     if a.scalar_baseline and a.tpu: parser.error('--scalar-baseline and --tpu are mutually exclusive')
     if a.hoist_tpu and not a.tpu: parser.error('--hoist-tpu requires --tpu')
     if a.packed_rows != 2 and not a.packed: parser.error('--packed-rows requires --packed')
     if a.packed_mk and not a.packed: parser.error('--packed-mk requires --packed')
     suffix=('-inline' if a.inline_linear else '')+('-hoist' if a.hoist_tpu else '')
-    suffix+=('-packed' if a.packed else '')+('-tuned' if a.packed_tuned else '')+('-wide' if a.packed_wide else '')+('-mk' if a.packed_mk else '')
+    suffix+=('-packed' if a.packed else '')+('-tuned' if a.packed_tuned else '')+('-wide' if a.packed_wide else '')+('-mk' if a.packed_mk else '')+('-opt' if a.model_opt else '')
     if a.packed_rows != 2: suffix+=f'-r{a.packed_rows}'
     OUT=B/('riscv'+('-scalar' if a.scalar_baseline else ('-tpu' if a.tpu else ''))+suffix);ELF=OUT/'program.elf'
 
@@ -89,7 +90,8 @@ def main():
     # Packed variant pads Q.K^T output channels 197->200 (3 extra channels per
     # row, head and block): +32 qmac8 and +3 requant8 per row vs the B=4 tail.
     extra_qmac=32*T_ROWS*36 if a.packed else 0;extra_requant=3*T_ROWS*36 if a.packed else 0
-    assert mix['qmac8']==(0 if a.tpu or a.scalar_baseline else 156823872+extra_qmac),dict(mix)
+    norm_qmac=(25*T_ROWS*48) if (a.model_opt and not a.scalar_baseline) else 0
+    assert mix['qmac8']==(norm_qmac if a.tpu else (0 if a.scalar_baseline else 156823872+extra_qmac+norm_qmac)),dict(mix)
     assert mix['requant8']==(0 if a.scalar_baseline else 5974636+extra_requant),dict(mix)
     size=subprocess.check_output(['riscv64-elf-size','-A',str(ELF)],text=True);(OUT/'size.txt').write_text(size)
     report=dict(scope='Complete DeiT-Tiny inference, one synthetic input; includes per-node stage-hash checks',

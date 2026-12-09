@@ -169,7 +169,7 @@ SYSTOLIC_FILES = ("delay_line.sv", "systolic_pe.sv", "systolic_array.sv", "sa_un
 
 
 def apply_systolic(output: Path, abuf_depth: int = 256):
-    """Stage the core-coupled 8x8 systolic unit (Xsa: sa.mac, sa.fin, sa.rd)."""
+    """Stage the core-coupled 8x8 systolic unit (Xsa v0.3, see hardware/eda/systolic.md)."""
     for name in SYSTOLIC_FILES:
         shutil.copyfile(ACCEL_RTL / name, output / "src/ieu" / name)
 
@@ -178,27 +178,29 @@ def apply_systolic(output: Path, abuf_depth: int = 256):
         ctrl,
         "  output logic [1:0]  ForwardCE,\n",
         "  output logic [1:0]  ForwardCE,\n"
-        "  output logic        SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM,\n"
-        "  input  logic        SaPendingE, SaAbufBusyE,\n",
+        "  output logic        SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM, SaCfgM, SaRdqE,\n"
+        "  input  logic        SaPendingE, SaAbufBusyE, SaQBusyE,\n",
     )
     replace_once(
         ctrl,
         "  flopenrc #(1) requantregE(clk, reset, FlushE, ~StallE, RequantD, RequantActiveE);\n",
         "  flopenrc #(1) requantregE(clk, reset, FlushE, ~StallE, RequantD, RequantActiveE);\n"
         "  // Project Xsa: custom-0 funct7 0x22 sa.mac, 0x23 sa.fin, 0x24 sa.ldx, 0x25 sa.macb,\n"
-        "  // 0x26 sa.rstx; custom-1 I-type sa.rd.\n"
-        "  logic SaMacD, SaFinD, SaRdD, SaLdxD, SaMacbD, SaRstxD, SaRdStallD, SaMacbStallD;\n"
-        "  logic SaMacE, SaFinE, SaLdxE, SaMacbE, SaRstxE;\n"
+        "  // 0x26 sa.rstx, 0x27 sa.cfg; custom-1 I-type funct3 0 sa.rd, funct3 1 sa.rdq.\n"
+        "  logic SaMacD, SaFinD, SaRdD, SaLdxD, SaMacbD, SaRstxD, SaCfgD, SaRdqD, SaRdStallD, SaMacbStallD, SaQStallD;\n"
+        "  logic SaMacE, SaFinE, SaLdxE, SaMacbE, SaRstxE, SaCfgE;\n"
         "  assign SaMacD  = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4400000b);\n"
         "  assign SaFinD  = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4600000b);\n"
         "  assign SaLdxD  = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4800000b);\n"
         "  assign SaMacbD = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4a00000b);\n"
         "  assign SaRstxD = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4c00000b);\n"
+        "  assign SaCfgD  = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4e00000b);\n"
         "  assign SaRdD   = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfc00707f) == 32'h0000002b);\n"
-        "  flopenrc #(6) saregE(clk, reset, FlushE, ~StallE, {SaMacD, SaFinD, SaRdD, SaLdxD, SaMacbD, SaRstxD},\n"
-        "                       {SaMacE, SaFinE, SaRdE, SaLdxE, SaMacbE, SaRstxE});\n"
-        "  flopenrc #(5) saregM(clk, reset, FlushM, ~StallM, {SaMacE, SaFinE, SaLdxE, SaMacbE, SaRstxE},\n"
-        "                       {SaMacM, SaFinM, SaLdxM, SaMacbM, SaRstxM});\n",
+        "  assign SaRdqD  = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hff80707f) == 32'h0000102b);\n"
+        "  flopenrc #(8) saregE(clk, reset, FlushE, ~StallE, {SaMacD, SaFinD, SaRdD, SaLdxD, SaMacbD, SaRstxD, SaCfgD, SaRdqD},\n"
+        "                       {SaMacE, SaFinE, SaRdE, SaLdxE, SaMacbE, SaRstxE, SaCfgE, SaRdqE});\n"
+        "  flopenrc #(6) saregM(clk, reset, FlushM, ~StallM, {SaMacE, SaFinE, SaLdxE, SaMacbE, SaRstxE, SaCfgE},\n"
+        "                       {SaMacM, SaFinM, SaLdxM, SaMacbM, SaRstxM, SaCfgM});\n",
     )
     replace_once(
         ctrl,
@@ -206,9 +208,9 @@ def apply_systolic(output: Path, abuf_depth: int = 256):
         "                      ControlsD = `CTRLW'b1_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;\n",
         "      7'b0001011: if (QMacD | RequantD)\n"
         "                      ControlsD = `CTRLW'b1_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;\n"
-        "                  else if (SaMacD | SaFinD | SaLdxD | SaMacbD | SaRstxD)\n"
+        "                  else if (SaMacD | SaFinD | SaLdxD | SaMacbD | SaRstxD | SaCfgD)\n"
         "                      ControlsD = `CTRLW'b0_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;\n"
-        "      7'b0101011: if (SaRdD)\n"
+        "      7'b0101011: if (SaRdD | SaRdqD)\n"
         "                      ControlsD = `CTRLW'b1_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;\n",
     )
     replace_once(
@@ -218,7 +220,10 @@ def apply_systolic(output: Path, abuf_depth: int = 256):
         "  assign SaRdStallD = SaRdD & (SaPendingE | SaFinE | SaFinM);\n"
         "  // sa.macb waits until every older sa.ldx has been written into the activation buffer.\n"
         "  assign SaMacbStallD = SaMacbD & (SaAbufBusyE | SaLdxE | SaLdxM);\n"
-        "  assign StructuralStallD = SaRdStallD | SaMacbStallD | LoadStallD",
+        "  // sa.rdq, sa.cfg and sa.fin wait while a tile drains or is being requantized, so the\n"
+        "  // requant engine reads a stable tile with stable parameters.\n"
+        "  assign SaQStallD = (SaRdqD | SaCfgD | SaFinD) & (SaPendingE | SaQBusyE | SaFinE | SaFinM);\n"
+        "  assign StructuralStallD = SaRdStallD | SaMacbStallD | SaQStallD | LoadStallD",
     )
 
     dp = output / "src/ieu/datapath.sv"
@@ -226,8 +231,8 @@ def apply_systolic(output: Path, abuf_depth: int = 256):
         dp,
         "  input  logic [1:0]        ForwardCE,\n",
         "  input  logic [1:0]        ForwardCE,\n"
-        "  input  logic              SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM,\n"
-        "  output logic              SaPendingE, SaAbufBusyE,\n",
+        "  input  logic              SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM, SaCfgM, SaRdqE,\n"
+        "  output logic              SaPendingE, SaAbufBusyE, SaQBusyE,\n",
     )
     replace_once(
         dp,
@@ -239,16 +244,16 @@ def apply_systolic(output: Path, abuf_depth: int = 256):
         "  assign SaCommitM = ~StallM & ~FlushW;\n"
         "  sa_unit #(.ROWS(8), .COLS(8), .ABUF_DEPTH(`SA_ABUF_DEPTH), .USE_SRAM(P.USE_SRAM)) saunit(.clk, .reset,\n"
         "    .mac_commit(SaMacM & SaCommitM), .macb_commit(SaMacbM & SaCommitM), .fin_commit(SaFinM & SaCommitM),\n"
-        "    .ldx_commit(SaLdxM & SaCommitM), .rstx_commit(SaRstxM & SaCommitM), .macb_m(SaMacbM),\n"
-        "    .a_m(SrcAM), .b_m(WriteDataM), .rd_idx_e(ImmExtE[5:0]), .rd_bias_e(ForwardedSrcAE[31:0]),\n"
-        "    .rd_result_e(SaResultE), .pending(SaPendingE), .abuf_busy(SaAbufBusyE));\n"
-        "  assign BaseResultE = SaRdE ? SaResultE : BaseALUResultE;\n",
+        "    .ldx_commit(SaLdxM & SaCommitM), .rstx_commit(SaRstxM & SaCommitM), .cfg_commit(SaCfgM & SaCommitM),\n"
+        "    .macb_m(SaMacbM), .a_m(SrcAM), .b_m(WriteDataM), .rd_idx_e(ImmExtE[5:0]), .rd_bias_e(ForwardedSrcAE[31:0]),\n"
+        "    .rdq_e(SaRdqE), .rd_result_e(SaResultE), .pending(SaPendingE), .qbusy(SaQBusyE), .abuf_busy(SaAbufBusyE));\n"
+        "  assign BaseResultE = (SaRdE | SaRdqE) ? SaResultE : BaseALUResultE;\n",
     )
 
     ieu = output / "src/ieu/ieu.sv"
     replace_once(ieu, "  logic [1:0] ForwardCE;\n",
-                 "  logic [1:0] ForwardCE;\n  logic SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM, SaPendingE, SaAbufBusyE;\n")
-    sigs = ".SaMacM, .SaFinM, .SaRdE, .SaLdxM, .SaMacbM, .SaRstxM, .SaPendingE, .SaAbufBusyE"
+                 "  logic [1:0] ForwardCE;\n  logic SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM, SaCfgM, SaRdqE, SaPendingE, SaAbufBusyE, SaQBusyE;\n")
+    sigs = ".SaMacM, .SaFinM, .SaRdE, .SaLdxM, .SaMacbM, .SaRstxM, .SaCfgM, .SaRdqE, .SaPendingE, .SaAbufBusyE, .SaQBusyE"
     replace_once(ieu, ".ForwardCE, .PCSrcE,", f".ForwardCE, {sigs}, .PCSrcE,")
     replace_once(ieu, ".ForwardCE, .ImmSrcD,", f".ForwardCE, {sigs}, .ImmSrcD,")
     dp.write_text(f"`ifndef SA_ABUF_DEPTH\n`define SA_ABUF_DEPTH {abuf_depth}\n`endif\n" + dp.read_text())

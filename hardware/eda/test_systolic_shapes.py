@@ -39,6 +39,8 @@ SHAPES = [
 VARIANTS = {
     "XS8": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-march=rv64imc_zicsr_zbkb"],
     "XS8-ab": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_ABUF=256", "-march=rv64imc_zicsr_zbkb"],
+    "XS8-q": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_ABUF=256", "-DPROJECT_SA_RQ", "-march=rv64imc_zicsr_zbkb"],
+    "XS8-rq": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_RQ", "-march=rv64imc_zicsr_zbkb"],
 }
 
 

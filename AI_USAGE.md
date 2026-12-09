@@ -229,3 +229,10 @@ the kernels (`experiments/tflm-linear/systolic_kernel.h`, `XS8` and
 `xsa_directed.cc`, plus four RTL mutants) and the SAED32 synthesis runs
 on `ws26`, including the no-bias and 12.1 ns timing checks. Results are
 in `hardware/eda/systolic.md` and `results/systolic-2026-12-09/summary.json`.
+
+2026-12-09, Claude Code (Claude Opus 5.5). Prompt: "go ahead with P18".
+Claude designed the requant engine and the `sa.cfg`/`sa.rdq` instructions
+(`sa_unit.sv`, `prepare.py`). It also wrote the `XS8-q` kernel path
+(`systolic_kernel.h`, `build_workloads.py`), the directed cases and the
+mutants, and ran SAED32 synthesis on `ws26`. Results are in
+`hardware/eda/systolic.md` and `results/systolic-2026-12-09/summary.json`.

@@ -122,9 +122,12 @@ for full quantitative rationale:
 - [ ] **P17 — Systolic weight buffer and sequencer**: at +3 `XS8-ab` is
   bound by weights re-streamed per 8-row block. Add a weight tile buffer and
   an `sa.run` instruction that steps `K` from both buffers.
-- [ ] **P18 — Fused requant in `sa.rd`**: the epilogue is about 40% of
-  `XS8-ab` instructions; a per-column requant stage removes 64 `requant8`
-  per tile.
+- [x] **P18 — Fused requant**: the epilogue was about 40% of `XS8-ab`
+  instructions. Done on 2026-12-09 as a background requant engine in the
+  systolic unit (`sa.cfg`, `sa.rdq`, Xsa v0.3). Large `XS8-q` on the full
+  configuration: 12,417 (+0) and 26,011 (+3), 1.47× and 1.25× over
+  `XS8-ab`, 3.93× and 2.20× over `XP4-mk`. See
+  [systolic.md](../hardware/eda/systolic.md#p18-fused-requantization-xsa-v03).
 - [x] **P3 — 128-byte AHB Weight Stream Buffer (Rubric §7 ★★★)**: prefetch
   sequential 64-byte packed weight lines during `qmac8` execution to hide
   `LSUStallM` without paying the `0.611 mm²/way` byte-write SRAM cost.

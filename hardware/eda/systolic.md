@@ -10,7 +10,7 @@ CV-Wally pipeline as custom instructions.
 
 ## Design ([`sa_unit.sv`](../accel/rtl/sa_unit.sv), `prepare.py --systolic`)
 
-### Instructions (Xsa v0.2)
+### Instructions (Xsa v0.3; v0.2 without `sa.cfg`/`sa.rdq`)
 
 | Instruction | Encoding | Effect |
 |---|---|---|
@@ -19,7 +19,9 @@ CV-Wally pipeline as custom instructions.
 | `sa.ldx rs1` | custom-0, funct7 `0x24` | Activation row word `X[r][k0..k0+7]`, rows 0..7 in order; every 8th is transposed into the buffer |
 | `sa.macb rs2` | custom-0, funct7 `0x25` | One K step with `X[*][k]` read from the activation buffer |
 | `sa.rstx` | custom-0, funct7 `0x26` | Restart buffer writing and reading at `k = 0` |
-| `sa.rd rd, rs1, i` | custom-1 I-type | `rd = sext32(C[i/8][i%8] + rs1[31:0])` (bias add fused) |
+| `sa.cfg rs1, rs2` | custom-0, funct7 `0x27` | Requant setup for the next column (0..7 in order): bias `rs1[31:0]`, `rs2` in `requant8` format (P18) |
+| `sa.rd rd, rs1, i` | custom-1 I-type, funct3 0 | `rd = sext32(C[i/8][i%8] + rs1[31:0])` (bias add fused) |
+| `sa.rdq rd, r` | custom-1 I-type, funct3 1 | `rd` = requantized row `r`, byte `c` = `Y[r][c]` (P18) |
 
 All of them are gated by the same `XQMAC_SUPPORTED` switch as `qmac8`, so
 the baseline control core traps on them.
@@ -232,6 +234,96 @@ Matched against the P14 runs (same Zbkb, `--idiv-bits 1` and
   - at +0: 2.38× faster, 1.95× per mm²;
   - at +3: 1.57× faster, 1.28× per mm².
 
+## P18: fused requantization (Xsa v0.3)
+
+After P11 the epilogue was the largest remaining cost at +0: per output row,
+8 `sa.rd`, 8 `requant8`, 7 Zbkb packs and 1 `sd`, about 330 instructions
+per tile and 40% of the total.
+
+**Requant engine.** When a tile has fully drained, a three-stage engine in
+the unit walks its 64 results, one per cycle:
+1. `C + bias[c]`;
+2. 32×32 signed product with `multiplier[c]`;
+3. the `requant8` shift, round-half-up, zero point and int8 saturation.
+
+The bytes go into an 8×8-byte output buffer. The engine takes 66 cycles
+and runs under the next tile's K loop (192+ cycles for DeiT-Tiny). It is
+bit-exact with `sa.rd` + `requant8` for valid parameters.
+
+**Software.** Per tile:
+- 8 `sa.cfg`, each with two loads; the loads are scheduled in assembly
+  2 instructions ahead of their use;
+- 8 × (`sa.rdq` + `sd`) for a full, aligned tile.
+
+That is about 45 instructions instead of about 330. `XS8-q` is `XS8-ab`
+plus `-DPROJECT_SA_RQ`; `XS8-rq` is the fallback path with fused requant,
+used in the edge-shape tests.
+
+**Interlocks.** `sa.rdq`, `sa.cfg` and `sa.fin` wait in Decode while a
+tile drains or is being requantized, or while an `sa.fin` is in E or M.
+So:
+- the engine always reads a stable tile with stable parameters;
+- `sa.cfg` issued right after `sa.fin` applies to the next tile.
+
+In the kernel's order (`sa.rdq` of tile t, then `sa.cfg` and `sa.fin` of
+tile t+1) none of these stalls fire on the large tile.
+
+| Large tile, ROI cycles | +0 wait | +3 wait | Retired |
+|---|---:|---:|---:|
+| Full + systolic, `XS8-ab` | 18,293 | 32,470 | 13,246 |
+| Full + systolic, **`XS8-q`** | **12,417** | **26,011** | 9,582 |
+| Reference + systolic, `XS8-ab` | 23,446 | 37,171 | 13,246 |
+| Reference + systolic, **`XS8-q`** | **18,814** | **31,087** | 9,582 |
+
+- **Over `XS8-ab`:** 1.47× and 1.25× on the full configuration.
+- **Over P14 `XP4-mk` on the same core:** 3.93× and 2.20× on the full
+  configuration, 3.99× and 3.81× on the reference core.
+- **Small tile:** 1,874 / 3,128 cycles on the full configuration and
+  2,592 / 4,368 on the reference core, at +0 / +3. With only 2 rows it
+  takes the general row path.
+
+**Synthesis** (SAED32 RVT TT, 2.0 ns target, `ws26`):
+
+| Core | Area (µm²) | Unit area | Period (ns) | Critical path |
+|---|---:|---:|---:|---|
+| Reference + Zbkb (P14) | 650,381 | — | 12.120 | multiplier |
+| Reference + systolic v0.3 | 866,212 (+33.2%) | 214,533 | **12.002** | multiplier |
+| Full configuration (P14) | 845,334 | — | 12.091 | store buffer / multiplier |
+| Full configuration + systolic v0.3 | 1,068,227 (+26.4%) | 221,748 | 14.871 | stream prefetch buffer |
+
+- **Area:** the engine, output buffer and parameter registers add about
+  34,500 µm² over v0.2.
+- **Timing:** the engine is not on the critical path in either core. Its
+  worst endpoint needs 11.87 ns on the reference core and 13.38 ns on the
+  full configuration, both inside each run's period.
+- **Full configuration:** its 14.87 ns path runs through the existing
+  stream prefetch buffer, not the unit. This is the same flow noise as in
+  the v0.2 runs (see above).
+- **Reference core:** no clock cost at all, 12.00 ns against 12.12 ns
+  without the unit.
+
+**Cycles × period against P14 `XP4-mk`**, using each run's own period
+(pessimistic for the full configuration):
+
+| Core | Wait | Time ratio | Per mm² |
+|---|---|---:|---:|
+| Reference | +0 | **4.03×** | **3.02×** |
+| Reference | +3 | 3.84× | 2.89× |
+| Full configuration | +0 | 3.19× | 2.53× |
+| Full configuration | +3 | 1.79× | 1.41× |
+
+**Verification.**
+- `test_systolic_shapes.py`: 98/98 (directed test, plus 12 shapes ×
+  `XS8`/`XS8-ab`/`XS8-q`/`XS8-rq` × 2 wait settings).
+- `xsa_directed.cc` adds two cases, checked against `sa.rd` + `requant8`
+  with saturating, rounding, wrapping and shift-edge parameters:
+  - `sa.rdq` right after `sa.fin`;
+  - `sa.cfg` for the next tile right after `sa.fin`.
+- **Mutants**, each caught:
+  - no `sa.rdq` interlock (directed test and the large workload);
+  - no `sa.cfg` interlock (directed test only, by assertion);
+  - rounding increment dropped.
+
 ## Next steps
 
 1. **Weight buffer + autonomous sequencer.** Keep the 8-channel weight
@@ -239,8 +331,6 @@ Matched against the P14 runs (same Zbkb, `--idiv-bits 1` and
    instruction (`sa.run`). The CPU then only fills buffers and runs the
    epilogue, the array works K cycles per tile on its own, and at +3 the
    bus carries each weight and activation byte once.
-2. **Fused requant in `sa.rd`.** A per-column requant stage behind the
-   result mux would remove 64 `requant8` per tile, about 20% of the
-   remaining instructions.
+2. ~~**Fused requant.**~~ Done as P18 (above).
 3. **End-to-end DeiT-Tiny.** Add an Xsa model to the Spike plugin and run
    the 12-block model as was done for `XP4-mk` (P16).

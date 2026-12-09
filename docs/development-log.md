@@ -104,3 +104,12 @@ full configuration, 2.67× and 1.76× faster than `XP4-mk`. Verified by
 72/72 edge-shape runs, a directed hazard test that catches four RTL
 mutants, and SAED32 synthesis on `ws26`. See `hardware/eda/systolic.md`
 and `results/systolic-2026-12-09/summary.json`.
+
+2026-12-09: P18 fused requantization (Xsa v0.3, branch `rtl-systolic-array`).
+A background engine in `sa_unit.sv` requantizes each finished tile into a
+packed row buffer; `sa.cfg` loads per-column bias and parameters and
+`sa.rdq` returns a row of 8 bytes. Large `XS8-q`: 12,417 (+0) and 26,011
+(+3) cycles on the full configuration (1.47× / 1.25× over `XS8-ab`), and
+18,814 / 31,087 on the reference core. That core synthesizes at 12.00 ns
+and 866,212 µm², 3.02× better per mm² than P14 `XP4-mk` at +0. Verified
+by 98/98 edge-shape runs, two new directed cases and three new mutants.

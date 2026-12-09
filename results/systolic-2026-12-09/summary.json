@@ -141,5 +141,90 @@
    "sa.macb interlock removed",
    "sa.rd interlock removed"
   ]
+ },
+ "p18_fused_requant": {
+  "isa": "Xsa v0.3: sa.cfg (funct7 0x27), sa.rdq (custom-1 funct3 1)",
+  "roi_cycles_large": {
+   "full": {
+    "XS8-q": [
+     12417,
+     26011
+    ]
+   },
+   "reference": {
+    "XS8-q": [
+     18814,
+     31087
+    ]
+   },
+   "retired": 9582,
+   "waits": [
+    0,
+    3
+   ]
+  },
+  "roi_cycles_small": {
+   "full": {
+    "XS8-q": [
+     1874,
+     3128
+    ]
+   },
+   "reference": {
+    "XS8-q": [
+     2592,
+     4368
+    ]
+   }
+  },
+  "synthesis_2.0ns": {
+   "q-ref": {
+    "area_um2": 866211.7,
+    "period_ns": 12.0023,
+    "sa_unit_um2": 214533.48,
+    "critical": "multiplier"
+   },
+   "q-full": {
+    "area_um2": 1068227.35,
+    "period_ns": 14.8708,
+    "sa_unit_um2": 221748.38,
+    "critical": "stream prefetch buffer"
+   },
+   "engine_worst_endpoint_ns": {
+    "q-ref": 11.87,
+    "q-full": 13.38
+   }
+  },
+  "vs_p14_xp4mk_time_and_per_mm2": {
+   "reference": {
+    "+0": [
+     4.03,
+     3.02
+    ],
+    "+3": [
+     3.84,
+     2.89
+    ]
+   },
+   "full": {
+    "+0": [
+     3.19,
+     2.53
+    ],
+    "+3": [
+     1.79,
+     1.41
+    ]
+   }
+  },
+  "verification": {
+   "edge_shapes": "98/98",
+   "directed_cases": 6,
+   "mutants_caught": [
+    "no sa.rdq interlock",
+    "no sa.cfg interlock (assertion)",
+    "rounding increment dropped"
+   ]
+  }
  }
 }

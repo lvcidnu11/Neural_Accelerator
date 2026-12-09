@@ -337,6 +337,8 @@ def build_tile(tile_dir: Path, tile_name: str, compiler: Path):
         "XS8": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-march=rv64imc_zicsr_zbkb"],
         # Same, with the activation block written once into the unit's buffer.
         "XS8-ab": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_ABUF=256", "-march=rv64imc_zicsr_zbkb"],
+        # Same, with bias and requant fused into the unit (sa.cfg / sa.rdq, Xsa v0.3).
+        "XS8-q": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_ABUF=256", "-DPROJECT_SA_RQ", "-march=rv64imc_zicsr_zbkb"],
         # Interleaving alone (C MAC loop), to separate the two effects.
         "XP4-il": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
                    "-DPROJECT_PACKED_SW_EPILOGUE", "-DPROJECT_PACKED_INTERLEAVE=768", "-march=rv64im_zicsr_zbkb"],

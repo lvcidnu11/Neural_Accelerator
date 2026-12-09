@@ -232,9 +232,77 @@ __attribute__((noinline)) inline void sa_epilogue(int8_t* y, int n, int rows,
   if (rows > 7) sa_store_row<7>(y + 7*n, b, p);
 }
 
+// Fused requant (Xsa v0.3, PROJECT_SA_RQ): sa.cfg loads a column's bias and
+// requant8 parameters into the unit, whose engine requantizes each finished
+// tile in the background; sa.rdq returns a whole output row as packed bytes.
+template<int R> inline uint64_t sa_rdq() {
+  uint64_t r;
+  __asm__ volatile(".insn i 0x2b,1,%0,x0,%1" : "=r"(r) : "i"(R));
+  return r;
+}
+
+// The tile's 8 column setups. Four register pairs rotate so every load is at
+// least two instructions ahead of the sa.cfg that uses it (GCC otherwise
+// places each load right in front of its use: a load-use bubble per column).
+inline void sa_cfg_tile(const int32_t* bias, const uint64_t* params) {
+  uint64_t b0, p0, b1, p1, b2, p2, b3, p3;
+#define SA_CFG1(b, p) ".insn r 0x0b,0,0x27,x0,%[" #b "],%[" #p "]\n"
+  __asm__ volatile(
+    "lw %[b0],0(%[bs])\n"  "ld %[p0],0(%[ps])\n"  "lw %[b1],4(%[bs])\n"  "ld %[p1],8(%[ps])\n"
+    "lw %[b2],8(%[bs])\n"  "ld %[p2],16(%[ps])\n" SA_CFG1(b0, p0)
+    "lw %[b3],12(%[bs])\n" "ld %[p3],24(%[ps])\n" SA_CFG1(b1, p1)
+    "lw %[b0],16(%[bs])\n" "ld %[p0],32(%[ps])\n" SA_CFG1(b2, p2)
+    "lw %[b1],20(%[bs])\n" "ld %[p1],40(%[ps])\n" SA_CFG1(b3, p3)
+    "lw %[b2],24(%[bs])\n" "ld %[p2],48(%[ps])\n" SA_CFG1(b0, p0)
+    "lw %[b3],28(%[bs])\n" "ld %[p3],56(%[ps])\n" SA_CFG1(b1, p1)
+    SA_CFG1(b2, p2) SA_CFG1(b3, p3)
+    : [b0] "=&r"(b0), [p0] "=&r"(p0), [b1] "=&r"(b1), [p1] "=&r"(p1),
+      [b2] "=&r"(b2), [p2] "=&r"(p2), [b3] "=&r"(b3), [p3] "=&r"(p3)
+    : [bs] "r"(bias), [ps] "r"(params)
+    : "memory");
+#undef SA_CFG1
+}
+
+template<int R> inline void sa_store_rowq(int8_t* y) {
+  const uint64_t word = sa_rdq<R>();
+  if ((reinterpret_cast<uintptr_t>(y) & 7) == 0) {
+    __builtin_memcpy(__builtin_assume_aligned(y, 8), &word, 8);
+  } else {
+    for (int c = 0; c < 8; ++c) y[c] = int8_t(word >> (8*c));
+  }
+}
+
+inline void sa_epilogue_q(int8_t* y, int n, int rows) {
+  if (rows == 8 && (reinterpret_cast<uintptr_t>(y) & 7) == 0) {
+    // Full, aligned tile (n % 8 == 0, so every row is aligned): sa.rdq + sd.
+    uint64_t* o = static_cast<uint64_t*>(__builtin_assume_aligned(y, 8));
+    const long w = n/8;
+    o[0] = sa_rdq<0>(); o[w] = sa_rdq<1>(); o[2*w] = sa_rdq<2>(); o[3*w] = sa_rdq<3>();
+    o[4*w] = sa_rdq<4>(); o[5*w] = sa_rdq<5>(); o[6*w] = sa_rdq<6>(); o[7*w] = sa_rdq<7>();
+    return;
+  }
+  sa_store_rowq<0>(y);
+  if (rows > 1) sa_store_rowq<1>(y + n);
+  if (rows > 2) sa_store_rowq<2>(y + 2*n);
+  if (rows > 3) sa_store_rowq<3>(y + 3*n);
+  if (rows > 4) sa_store_rowq<4>(y + 4*n);
+  if (rows > 5) sa_store_rowq<5>(y + 5*n);
+  if (rows > 6) sa_store_rowq<6>(y + 6*n);
+  if (rows > 7) sa_store_rowq<7>(y + 7*n);
+}
+
 // Software pipeline over column tiles: tile cb streams into the array before
 // tile cb-1 is read out, so the ROWS+COLS-cycle drain after each sa.fin is
-// hidden. sa.rd of tile cb-1 only has to precede sa.fin of tile cb.
+// hidden. sa.rd of tile cb-1 only has to precede sa.fin of tile cb. With
+// PROJECT_SA_RQ, tile cb's sa.cfg follows tile cb-1's sa.rdq and precedes
+// sa.fin of tile cb (the unit holds sa.cfg until the engine is done).
+#ifdef PROJECT_SA_RQ
+#define SA_CFG(cb) sa_cfg_tile(bias + 8*(cb), params + 8*(cb))
+#define SA_EPILOGUE(cb) sa_epilogue_q(y + 8*(cb), n, rows)
+#else
+#define SA_CFG(cb) ((void)0)
+#define SA_EPILOGUE(cb) sa_epilogue(y + 8*(cb), n, rows, bias + 8*(cb), params + 8*(cb))
+#endif
 __attribute__((noinline)) inline void linear_sa(
     const int8_t* x, const uint64_t* wsa, const int32_t* bias, const uint64_t* params,
     int8_t* output, int m, int k, int n) {
@@ -247,14 +315,16 @@ __attribute__((noinline)) inline void linear_sa(
       const int rows = m - row < 8 ? m - row : 8;
       sa_fill_abuf(x, row, rows, k);
       int8_t* y = output + row*n;
+      SA_CFG(0);
       sa_kloop_b(wsa, k);
       for (int cb = 1; cb < tiles; ++cb) {
         sa_fin();
         sa_kloop_b(wsa + cb*k, k);
-        sa_epilogue(y + 8*(cb - 1), n, rows, bias + 8*(cb - 1), params + 8*(cb - 1));
+        SA_EPILOGUE(cb - 1);
+        SA_CFG(cb);
       }
       sa_fin();
-      sa_epilogue(y + 8*(tiles - 1), n, rows, bias + 8*(tiles - 1), params + 8*(tiles - 1));
+      SA_EPILOGUE(tiles - 1);
     }
     return;
   }
@@ -263,16 +333,20 @@ __attribute__((noinline)) inline void linear_sa(
     const int rows = m - row < 8 ? m - row : 8;
     sa_build_xt(x, xt, row, rows, k);
     int8_t* y = output + row*n;
+    SA_CFG(0);
     sa_kloop(xt, wsa, k);
     for (int cb = 1; cb < tiles; ++cb) {
       sa_fin();
       sa_kloop(xt, wsa + cb*k, k);
-      sa_epilogue(y + 8*(cb - 1), n, rows, bias + 8*(cb - 1), params + 8*(cb - 1));
+      SA_EPILOGUE(cb - 1);
+      SA_CFG(cb);
     }
     sa_fin();
-    sa_epilogue(y + 8*(tiles - 1), n, rows, bias + 8*(tiles - 1), params + 8*(tiles - 1));
+    SA_EPILOGUE(tiles - 1);
   }
 }
+#undef SA_CFG
+#undef SA_EPILOGUE
 
 } // namespace project
 #endif

@@ -1,6 +1,9 @@
 #include <cstdint>
 #include <cstring>
 #include "../tflm-linear/linear_kernel.h"
+#ifdef PROJECT_SYSTOLIC
+#include "../tflm-linear/systolic_kernel.h"
+#endif
 #include "tensorflow/lite/micro/kernels/kernel_util.h"
 #include "tensorflow/lite/micro/micro_context.h"
 
@@ -104,12 +107,9 @@ void softmax_row(const int8_t* srow,int8_t* prow,const uint32_t* exp) {
   }
 }
 #endif
-#ifdef PROJECT_PACKED
-// Packed-weight variant: requires a model exported with `export_model.py
-// --packed` (meta[5]==1). Dense weights are stored [N/4][K/8][4][8] and requant
-// parameters as one uint64 per channel; no runtime repacking or extra copy.
+#if defined(PROJECT_PACKED) || defined(PROJECT_SYSTOLIC)
+// Packed/systolic runtime attention operands.
 namespace packed {
-// Runtime attention operands, written directly in the packed layout.
 alignas(16) uint64_t keys[PAD*64/8],values[64*PAD/8],score_params[PAD],value_params[64];
 alignas(16) int8_t scores[T*PAD];
 int32_t zero_bias[PAD],value_bias[64];
@@ -188,6 +188,11 @@ void norm(const int8_t* x,int8_t* y,Params p,int index,int rows) {
   }
 }
 void dense(const int8_t* x,int8_t* y,Params p,int index,int rows,int k,int n,const int8_t* lut=nullptr) {
+#ifdef PROJECT_SYSTOLIC
+  project::linear_sa(x,p.get<uint64_t>(index),p.get<int32_t>(index+1),
+                     p.get<uint64_t>(index+2),y,rows,k,n,lut);
+  return;
+#endif
 #ifdef PROJECT_PACKED
   project::linear_packed<PROJECT_PACKED_ROWS>(x,p.get<uint64_t>(index),p.get<int32_t>(index+1),
                             p.get<uint64_t>(index+2),y,rows,k,n,lut);
@@ -223,7 +228,85 @@ void residual(const int8_t* a,const int8_t* b,int8_t* y,Params p,int index) {
     y[i]=clip(int64_t(scaled(a[i],p.integer(index),p.integer(index+1)))+
               scaled(b[i],p.integer(index+2),p.integer(index+3)));
 }
-#ifdef PROJECT_PACKED
+#ifdef PROJECT_SYSTOLIC
+void attention(Params p) {
+  const uint32_t* exp=p.get<uint32_t>(26);
+  int8_t* key_bytes=reinterpret_cast<int8_t*>(packed::keys);
+  const uint64_t score_param=project::pack_requant(p.integer(24),p.integer(25));
+  const uint64_t value_param=project::pack_requant(p.integer(27),p.integer(28));
+  for (int c=0;c<PAD;++c) { packed::zero_bias[c]=0; packed::score_params[c]=score_param; }
+  for (int h=0;h<3;++h) {
+    // Gather Q ([T][64]) and K in systolic [PAD/8][64][8] layout.
+    for (int token=0;token<T;++token) {
+      const int8_t* row=qkv+token*576+h*64;
+#ifdef PROJECT_MODEL_OPT
+      for (int kb=0;kb<8;++kb) {
+        uint64_t qw; std::memcpy(&qw,row+8*kb,8);
+        std::memcpy(queries+token*64+8*kb,&qw,8);
+      }
+#else
+      for (int d=0;d<64;++d) queries[token*64+d]=row[d];
+#endif
+      const int cb=token>>3, lane=token&7;
+      for (int d=0;d<64;++d) key_bytes[(cb*64+d)*8+lane]=row[192+d];
+    }
+    for (int token=T;token<PAD;++token) {
+      const int cb=token>>3, lane=token&7;
+      for (int d=0;d<64;++d) key_bytes[(cb*64+d)*8+lane]=0;
+    }
+    project::linear_sa(queries,packed::keys,packed::zero_bias,packed::score_params,
+                       packed::scores,T,64,PAD);
+    for (int row=0;row<T;++row) {
+      const int8_t* srow=packed::scores+row*PAD;
+#ifdef PROJECT_MODEL_OPT
+      softmax_row(srow,probs+row*PAD,exp);
+#else
+      int maximum=-128;
+      for (int c=0;c<T;++c) if (srow[c]>maximum) maximum=srow[c];
+      uint64_t sum=0;
+      for (int c=0;c<T;++c) sum+=exp[maximum-int(srow[c])];
+      for (int c=0;c<T;++c) {
+        uint64_t e=exp[maximum-int(srow[c])];
+        int q=int((e*255+sum/2)/sum);
+        probs[row*PAD+c]=int8_t(q-128);
+      }
+      for (int c=T;c<PAD;++c) probs[row*PAD+c]=-128;
+#endif
+    }
+    // Gather V directly in systolic [64/8][PAD][8] layout: each 8 channels of
+    // one token is already a contiguous 64-bit word in qkv!
+    for (int c=0;c<64;++c) packed::value_bias[c]=0;
+    for (int token=0;token<T;++token) {
+      const int8_t* vr=qkv+token*576+384+h*64;
+      for (int cb=0;cb<8;++cb) {
+        uint64_t vw; std::memcpy(&vw,vr+8*cb,8);
+        packed::values[cb*PAD+token]=vw;
+      }
+      for (int c=0;c<64;++c) packed::value_bias[c]+=vr[c];
+    }
+    for (int cb=0;cb<8;++cb)
+      for (int token=T;token<PAD;++token) packed::values[cb*PAD+token]=0;
+    for (int c=0;c<64;++c) {
+      packed::value_bias[c]*=128;
+      packed::value_params[c]=value_param;
+    }
+    project::linear_sa(probs,packed::values,packed::value_bias,packed::value_params,
+                       head_output,T,PAD,64);
+#ifdef PROJECT_MODEL_OPT
+    for (int token=0;token<T;++token) {
+      const int8_t* src=head_output+token*64;
+      int8_t* dst=context_data+token*D+h*64;
+      for (int kb=0;kb<8;++kb) {
+        uint64_t w; std::memcpy(&w,src+8*kb,8); std::memcpy(dst+8*kb,&w,8);
+      }
+    }
+#else
+    for (int token=0;token<T;++token) for (int c=0;c<64;++c)
+      context_data[token*D+h*64+c]=head_output[token*64+c];
+#endif
+  }
+}
+#elif defined(PROJECT_PACKED)
 // Byte offset of (channel c, reduction index i) in the [N/4][K/8][4][8] layout.
 inline int packed_offset(int c,int i,int k) { return (((c>>2)*(k>>3)+(i>>3))*4+(c&3))*8+(i&7); }
 void attention(Params p) {
@@ -455,7 +538,9 @@ static TfLiteStatus Prepare(TfLiteContext* context,TfLiteNode* node) {
     const uint32_t* meta=reinterpret_cast<const uint32_t*>(blob->data.uint8);
     uint32_t sx,sy;std::memcpy(&sx,&x->params.scale,4);std::memcpy(&sy,&y->params.scale,4);
     valid=meta[0]<=2 && meta[3]==sx && meta[4]==sy && x->params.zero_point==0 && y->params.zero_point==0;
-#ifdef PROJECT_PACKED
+#ifdef PROJECT_SYSTOLIC
+    valid=valid && meta[5]==2;  // reject non-systolic model
+#elif defined(PROJECT_PACKED)
     valid=valid && meta[5]==1;  // reject a row-major (unpacked) model
 #endif
   }

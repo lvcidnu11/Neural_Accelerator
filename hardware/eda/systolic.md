@@ -324,6 +324,45 @@ tile t+1) none of these stalls fire on the large tile.
   - no `sa.cfg` interlock (directed test only, by assertion);
   - rounding increment dropped.
 
+## End-to-end 12-block DeiT-Tiny (`Xsa v0.3` + `sw-layernorm-opt`)
+
+Merged `sw-layernorm-opt` into `rtl-systolic-array`, built a standalone Spike
+extension for `Xsa v0.3` ([`spike_xsa.cc`](../accel/spike_xsa.cc),
+`build_spike_xsa.py`), added a fused GELU LUT epilogue (`sa_store_rowq_lut` +
+Zbkb packing) to [`systolic_kernel.h`](../../experiments/tflm-linear/systolic_kernel.h)
+for all 12 FC1 layers (verified in Verilator RTL on CV-Wally `--systolic`),
+and repacked all 14 DeiT-Tiny blobs into `[N/8][K][8]` layout via
+[`repack_systolic.py`](../../experiments/deit-full-int8/repack_systolic.py).
+
+Every linear layer in DeiT-Tiny satisfies `N % 8 == 0` and `K % 8 == 0`, so
+all 95,225 8×8 tiles (`19,953,600` K-steps: `13,963,200` `sa.macb` from the
+256×64 activation buffer [70.0%] + `5,990,400` `sa.mac` for `K=768` layers)
+execute on `Xsa v0.3` with zero software `requant8` instructions. Both Spike
+runs match all 14 stage hashes and all 1,000 exact logits (`top1 = 38`):
+
+| Stage | Full DeiT-Tiny Retired | Divides (`div`/`rem`/`divu`) | Stores | Branches | Useful MAC / Inst | Ratio vs B0 |
+|---|---:|---:|---:|---:|---:|---:|
+| B0 (scalar B=1) | 9,115,503,491 | — | — | — | 0.1375 | 1.00× |
+| X2 (`qmac8` + `requant8`) | 830,264,926 | 3,288,324 | — | — | 1.5100 | 10.98× |
+| CPU `XP4-mk` + `--model-opt` | 357,464,126 | 12,017 | 4,943,484 | 10,669,930 | 3.5072 | 25.50× |
+| Spike DMA TPU (`tpu-inline-hoist`) | 214,329,448 | 3,288,324 | — | — | 5.8493 | 42.53× |
+| **`Xsa v0.3` alone** (`--systolic`) | **212,060,759** | 3,288,324 | 20,412,145 | 19,545,170 | **5.9119** | **42.99×** |
+| Spike DMA TPU + `--model-opt` | 158,258,477 | 12,017 | 9,773,950 | 17,091,969 | 7.9217 | 57.60× |
+| **`Xsa v0.3` + `--model-opt`** | **154,464,299** | **12,017** | **4,556,484** | **10,496,882** | **8.1163** | **59.01×** |
+
+- **Core-coupled `Xsa v0.3` beats the earlier DMA TPU Spike model** even in
+  raw CPU retired instructions (`154.46M` vs `158.26M`) because P18 fused
+  requantization eliminates the 5.97M-instruction CPU `requant8` epilogue.
+- **Software/hardware synergy:** without `--model-opt`, non-linear operators
+  and 3.29M LayerNorm/Softmax divides (`210.5M` cycles on `IDIV=1`) would
+  dominate `Xsa v0.3` end-to-end runtime. Combining `--model-opt` cuts
+  retired instructions by **−27.16%** (`212.06M → 154.46M`), stores by
+  **−77.7%**, branches by **−46.3%**, and divides by **−99.63%** (`0.77M`
+  cycles on `IDIV=1`), fully unlocking the `12.002 ns` reference + `Xsa v0.3`
+  clock end-to-end.
+
+Raw data: [`results/xsa-deit-2026-12-09/summary.json`](../../results/xsa-deit-2026-12-09/summary.json).
+
 ## Next steps
 
 1. **Weight buffer + autonomous sequencer.** Keep the 8-channel weight
@@ -332,5 +371,4 @@ tile t+1) none of these stalls fire on the large tile.
    epilogue, the array works K cycles per tile on its own, and at +3 the
    bus carries each weight and activation byte once.
 2. ~~**Fused requant.**~~ Done as P18 (above).
-3. **End-to-end DeiT-Tiny.** Add an Xsa model to the Spike plugin and run
-   the 12-block model as was done for `XP4-mk` (P16).
+3. ~~**End-to-end DeiT-Tiny.**~~ Done above (`154.46M` retired, `59.01×` vs B0).

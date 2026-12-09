@@ -1,0 +1,74 @@
+{
+  "experiment": "End-to-end 12-block DeiT-Tiny evaluation of Xsa v0.3 (core-coupled 8x8 systolic array + activation buffer + fused requant) combined with sw-layernorm-opt (--model-opt)",
+  "date": "2026-12-09",
+  "components": {
+    "spike_extension": "hardware/accel/spike_xsa.cc (built via build_spike_xsa.py -> hardware/accel/build/libxsa.dylib, bit-exact with hardware/accel/rtl/sa_unit.sv)",
+    "systolic_lut_epilogue": "experiments/tflm-linear/systolic_kernel.h: linear_sa(..., lut) with sa_store_rowq_lut + Zbkb packing for FC1+GELU",
+    "model_repack": "experiments/deit-full-int8/repack_systolic.py: [N/4][K/8][4][8] -> [N/8][K][8] (meta[5]=2, exact same byte length, all 14 stage hashes preserved)",
+    "model_integration": "experiments/deit-full-int8/model.cc (#ifdef PROJECT_SYSTOLIC), build.py --systolic, profile_spike.py --systolic"
+  },
+  "verification": {
+    "spike_xsa_alone": "PASS: 14 stage hashes, 12 blocks, 1000 exact logits, top1=38",
+    "spike_xsa_plus_model_opt": "PASS: 14 stage hashes, 12 blocks, 1000 exact logits, top1=38",
+    "verilator_rtl_xsa_lut": "PASS across (5,24,16) w=0/3, (8,64,16) w=0/3, and (16,192,32) w=0 on CV-Wally --systolic RTL"
+  },
+  "xsa_v03_alone": {
+    "model_sha256": "0289fbdcd2e50b0cf379f7f2953791255a28b5f70f2e9605004b75e43b006630",
+    "elf_sha256": "825e50d2ce006e600e3de0ccbe8efe84290f5b3c23b1e54f90e1cf7362086084",
+    "retired": 212060759,
+    "useful_mac_per_cpu_instruction": 5.9119,
+    "ratio_vs_b0": 42.99,
+    "mix": {
+      "load": 63399367,
+      "integer_other": 78112174,
+      "store": 20412145,
+      "jump": 1085084,
+      "conditional_branch": 19545170,
+      "multiply": 4245088,
+      "divide_remainder": 3288324,
+      "sa_macb": 13963200,
+      "sa_mac": 5990400,
+      "sa_cfg": 761800,
+      "sa_rdq": 749489,
+      "sa_ldx": 410592,
+      "sa_fin": 95225,
+      "sa_rstx": 2701
+    }
+  },
+  "xsa_v03_plus_model_opt": {
+    "model_sha256": "0289fbdcd2e50b0cf379f7f2953791255a28b5f70f2e9605004b75e43b006630",
+    "elf_sha256": "a1fa07b5deec7916c677df2b7c545f92a96df459f256062d8c9dcd2b4c36d689",
+    "retired": 154464299,
+    "reduction_vs_xsa_alone_pct": 27.16,
+    "reduction_vs_xp4_mk_opt_pct": 56.79,
+    "useful_mac_per_cpu_instruction": 8.1163,
+    "ratio_vs_b0": 59.01,
+    "mix": {
+      "integer_other": 67544379,
+      "load": 44496060,
+      "store": 4556484,
+      "jump": 279491,
+      "conditional_branch": 10496882,
+      "multiply": 4869179,
+      "divide_remainder": 12017,
+      "qmac8": 236400,
+      "sa_macb": 13963200,
+      "sa_mac": 5990400,
+      "sa_cfg": 761800,
+      "sa_rdq": 749489,
+      "sa_ldx": 410592,
+      "sa_fin": 95225,
+      "sa_rstx": 2701
+    }
+  },
+  "systolic_activity": {
+    "tiles_sa_fin": 95225,
+    "k_steps_abuf_sa_macb": 13963200,
+    "k_steps_sw_xt_sa_mac": 5990400,
+    "abuf_k_step_share_pct": 69.98,
+    "padded_macs_executed": 1277030400,
+    "mathematical_macs": 1253683200,
+    "end_to_end_idiv1_divide_cycles_before": 210452736,
+    "end_to_end_idiv1_divide_cycles_after": 769088
+  }
+}

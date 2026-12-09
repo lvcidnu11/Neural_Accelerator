@@ -253,3 +253,21 @@ Claude designed the requant engine and the `sa.cfg`/`sa.rdq` instructions
 (`systolic_kernel.h`, `build_workloads.py`), the directed cases and the
 mutants, and ran SAED32 synthesis on `ws26`. Results are in
 `hardware/eda/systolic.md` and `results/systolic-2026-12-09/summary.json`.
+
+2026-12-09, Antigravity (Gemini 4 Neon). Prompts: "我的systolic array已经push了
+你看看那个的performance然后和我嘛的software optimization怎么结合一下？" and
+"好的开始". On branch `rtl-systolic-array`, Antigravity merged
+`sw-layernorm-opt` (`3afeff5`), implemented a standalone Spike `Xsa v0.3`
+functional extension (`hardware/accel/spike_xsa.cc`, `build_spike_xsa.py`),
+added a fused GELU LUT epilogue (`sa_store_rowq_lut` in
+`experiments/tflm-linear/systolic_kernel.h`) verified in Verilator RTL on
+CV-Wally `--systolic`, wrote a pure-Python `[N/8][K][8]` weight repacker
+(`experiments/deit-full-int8/repack_systolic.py`), and wired full 12-block
+DeiT-Tiny `--systolic` builds and instruction-mix profiling into
+`experiments/deit-full-int8/model.cc`, `build.py`, and `profile_spike.py`.
+Both `Xsa v0.3` alone (`212,060,759` retired, `3,288,324` divides) and
+`Xsa v0.3 + --model-opt` (`154,464,299` retired, `12,017` divides, `59.01×` vs
+B0, `8.12` MAC/inst) passed all 14 stage hashes and 1,000 exact logits in
+Spike. Results are recorded in `results/xsa-deit-2026-12-09/summary.json` and
+`hardware/eda/systolic.md`. Spike full-model numbers are functional instruction
+counts, not cycle-accurate RTL measurements.

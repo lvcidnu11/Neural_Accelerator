@@ -201,10 +201,14 @@ for full quantitative rationale:
   `sw-layernorm-opt` (`--model-opt`) alongside `qmac8` LayerNorm variance,
   256-entry `residual` LUTs, and `project_r4_groups_lut` for FC1+GELU: full
   DeiT-Tiny drops further to **`357,464,126`** on CPU (`25.50×` vs B0, `3.51`
-  MACs/inst) and **`158,258,477`** on TPU (`57.60×` vs B0, `7.92` MACs/inst),
-  unlocking `IDIV_BITSPERCYCLE = 1` (`12.09 ns`) end-to-end. See
+  MACs/inst), **`158,258,477`** on Spike DMA TPU (`57.60×` vs B0, `7.92`
+  MACs/inst), and **`154,464,299`** on core-coupled **`Xsa v0.3` + `--model-opt`**
+  (`212,060,759` for `Xsa v0.3` alone; **`59.01×`** vs B0, **`8.12`** MACs/inst,
+  `0` `requant8`, `sa_store_rowq_lut` RTL-verified in Verilator),
+  unlocking `IDIV_BITSPERCYCLE = 1` (`12.00–12.09 ns`) end-to-end. See
   [xp4-mk.json](../results/packed-inference-2026-12-08/xp4-mk.json) ·
-  [SW_MODEL_OPT.md](../experiments/deit-full-int8/SW_MODEL_OPT.md).
+  [SW_MODEL_OPT.md](../experiments/deit-full-int8/SW_MODEL_OPT.md) ·
+  [xsa-deit summary](../results/xsa-deit-2026-12-09/summary.json).
 - [x] **Housekeeping — pin the CV-Wally checkout**: exported and verified
   [cvw-qmac-integration.patch](../hardware/eda/cvw-qmac-integration.patch)
   on top of upstream CV-Wally commit `2f82f001139358be7646e910ff6fa2a140bed620`

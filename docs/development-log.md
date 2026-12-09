@@ -114,3 +114,19 @@ packed row buffer; `sa.cfg` loads per-column bias and parameters and
 18,814 / 31,087 on the reference core. That core synthesizes at 12.00 ns
 and 866,212 µm², 3.02× better per mm² than P14 `XP4-mk` at +0. Verified
 by 98/98 edge-shape runs, two new directed cases and three new mutants.
+
+2026-12-09: End-to-end 12-block DeiT-Tiny on `Xsa v0.3` + `sw-layernorm-opt`
+(branch `rtl-systolic-array`). Merged `sw-layernorm-opt`, built a standalone
+Spike `Xsa v0.3` extension (`hardware/accel/spike_xsa.cc`,
+`build_spike_xsa.py`), repacked weights into `[N/8][K][8]` layout
+(`experiments/deit-full-int8/repack_systolic.py`), added a fused GELU LUT
+epilogue (`sa_store_rowq_lut` in `systolic_kernel.h`, RTL-verified in
+Verilator on CV-Wally `--systolic`), and ran all 12 blocks in Spike (all 14
+stage hashes and 1,000 exact logits match, `top1 = 38`). `Xsa v0.3` alone
+retires `212,060,759` instructions (`5.91` MAC/inst, `42.99×` vs B0,
+`3,288,324` divides); combining with `--model-opt` cuts retired instructions
+by `27.16%` to **`154,464,299`** (`8.12` MAC/inst, **`59.01×`** vs B0,
+beating even the Spike DMA TPU + `--model-opt` at `158.26M`) and cuts
+divides by `99.63%` (`12,017`), unlocking the `12.00 ns` (`IDIV=1`) clock
+end-to-end. See `hardware/eda/systolic.md` and
+`results/xsa-deit-2026-12-09/summary.json`.

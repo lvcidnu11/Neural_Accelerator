@@ -20,20 +20,23 @@ def main():
     parser.add_argument('--packed-rows',type=int,choices=[2,3,4],default=2)
     parser.add_argument('--packed-wide',action='store_true')
     parser.add_argument('--packed-mk',action='store_true')
+    parser.add_argument('--systolic',action='store_true')
     parser.add_argument('--model-opt',action='store_true');a=parser.parse_args()
     if a.scalar_baseline and a.tpu: parser.error('--scalar-baseline and --tpu are mutually exclusive')
     if a.hoist_tpu and not a.tpu: parser.error('--hoist-tpu requires --tpu')
     if a.packed_rows != 2 and not a.packed: parser.error('--packed-rows requires --packed')
     if a.packed_mk and not a.packed: parser.error('--packed-mk requires --packed')
     suffix=('-inline' if a.inline_linear else '')+('-hoist' if a.hoist_tpu else '')
+    suffix+=('-systolic' if a.systolic else '')
     suffix+=('-packed' if a.packed else '')+('-tuned' if a.packed_tuned else '')+('-wide' if a.packed_wide else '')+('-mk' if a.packed_mk else '')+('-opt' if a.model_opt else '')
     if a.packed_rows != 2: suffix+=f'-r{a.packed_rows}'
     OUT=B/('riscv'+('-scalar' if a.scalar_baseline else ('-tpu' if a.tpu else ''))+suffix);ELF=OUT/'program.elf'
 
     symbols={p[2]:int(p[0],16) for line in subprocess.check_output(['riscv64-elf-nm',str(ELF)],text=True).splitlines() if len(p:=line.split())==3}
-    base=['spike','--isa=' + ('RV64IMC_zbkb' if a.packed_mk else 'RV64IMC'),'-m32']
+    base=['spike','--isa=' + ('RV64IMC_zbkb' if (a.packed_mk or a.systolic) else 'RV64IMC'),'-m32']
     if not a.scalar_baseline: base+=['--extlib='+str(ROOT.parent/'tflm-linear/build/libqmac8.dylib'),'--extension=xqmac8']
     if a.tpu: base+=['--extlib='+str(ROOT.parent/'tpu-spike/build/libtpu.dylib'),'--extension=xtpu']
+    if a.systolic: base+=['--extlib='+str(ROOT.parents[1]/'hardware/accel/build/libxsa.dylib'),'--extension=xsa']
     fields=['nodes_checked','blocks_checked','outputs_checked','arena_used','top1','failure_stage','failed_node','expected_stage_hash','actual_stage_hash']
     cmd=f'until pc 0 {symbols["inference_begin"]:x}\nreg 0 minstret\nuntil pc 0 {symbols["inference_end"]:x}\nreg 0 minstret\nuntil pc 0 {symbols["test_finished"]:x}\nreg 0 a0\n'
     cmd+=''.join(f'mem 0 {symbols[field]:x}\n' for field in fields)+'rs\n'
@@ -51,7 +54,8 @@ def main():
     state={key:v&0xffffffff for key,v in zip(fields,values[3:])}
     assert values[2]==0 and state['nodes_checked']==14 and state['blocks_checked']==12 and state['outputs_checked']==1000,state
     assert state['failure_stage']==0 and state['failed_node']==0,state
-    ref=json.loads(((B/'packed' if a.packed else B)/'reference.json').read_text());assert state['top1']==ref['quantized_top1']
+    ref_dir = B/'systolic' if a.systolic else (B/'packed' if a.packed else B)
+    ref=json.loads((ref_dir/'reference.json').read_text());assert state['top1']==ref['quantized_top1']
     print('PASS: Spike full inference correctness',state,flush=True)
     def histogram(name,count):
         log=run(name,base+['-g',f'--instructions={count-1}',str(ELF)])
@@ -75,6 +79,14 @@ def main():
         word,m=instructions[pc]
         if word&0xfe00707f==0x4000000b: category=m='qmac8'
         elif word&0xfe00707f==0x4200000b:category=m='requant8'
+        elif a.systolic and word&0xfe00707f==0x4400000b:category=m='sa_mac'
+        elif a.systolic and word&0xfe00707f==0x4600000b:category=m='sa_fin'
+        elif a.systolic and word&0xfe00707f==0x4800000b:category=m='sa_ldx'
+        elif a.systolic and word&0xfe00707f==0x4a00000b:category=m='sa_macb'
+        elif a.systolic and word&0xfe00707f==0x4c00000b:category=m='sa_rstx'
+        elif a.systolic and word&0xfe00707f==0x4e00000b:category=m='sa_cfg'
+        elif a.systolic and word&0x0000707f==0x0000002b:category=m='sa_rd'
+        elif a.systolic and word&0x0000707f==0x0000102b:category=m='sa_rdq'
         elif word&0xfff07fff==0x4400000b:category=m='tpu_tile'
         elif m in loads:category='load'
         elif m in stores:category='store'
@@ -91,11 +103,17 @@ def main():
     # row, head and block): +32 qmac8 and +3 requant8 per row vs the B=4 tail.
     extra_qmac=32*T_ROWS*36 if a.packed else 0;extra_requant=3*T_ROWS*36 if a.packed else 0
     norm_qmac=(25*T_ROWS*48) if (a.model_opt and not a.scalar_baseline) else 0
-    assert mix['qmac8']==(norm_qmac if a.tpu else (0 if a.scalar_baseline else 156823872+extra_qmac+norm_qmac)),dict(mix)
-    assert mix['requant8']==(0 if a.scalar_baseline else 5974636+extra_requant),dict(mix)
+    if a.systolic:
+        assert mix['qmac8']==norm_qmac,dict(mix)
+        assert mix['requant8']==0,dict(mix)
+        assert mix['sa_mac']+mix['sa_macb']>0,dict(mix)
+    else:
+        assert mix['qmac8']==(norm_qmac if a.tpu else (0 if a.scalar_baseline else 156823872+extra_qmac+norm_qmac)),dict(mix)
+        assert mix['requant8']==(0 if a.scalar_baseline else 5974636+extra_requant),dict(mix)
     size=subprocess.check_output(['riscv64-elf-size','-A',str(ELF)],text=True);(OUT/'size.txt').write_text(size)
+    isa_label='RV64IMC scalar' if a.scalar_baseline else ('RV64IMC_zbkb + Xqmac8 + Xsa v0.3' if a.systolic else 'RV64IMC + project qmac8/requant8')
     report=dict(scope='Complete DeiT-Tiny inference, one synthetic input; includes per-node stage-hash checks',
-        isa='RV64IMC scalar' if a.scalar_baseline else 'RV64IMC + project qmac8/requant8',retired_instructions=retired,mix=dict(mix),mnemonics=dict(mnemonics.most_common()),
+        isa=isa_label,retired_instructions=retired,mix=dict(mix),mnemonics=dict(mnemonics.most_common()),
         correctness=state,model_sha256=ref['model_sha256'],elf_sha256=hashlib.sha256(ELF.read_bytes()).hexdigest(),
         mathematical_macs=1253683200,padded_macs=1255044864+(T_ROWS*3*64*36 if a.packed else 0),
         limitations=ref['limitations']+['No hardware cycles or hardware speedup measured','Measured ROI includes all 14 output stage-hash checks'])

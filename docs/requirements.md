@@ -17,7 +17,7 @@ The earlier midterm ISA checkpoint record is preserved in [checkpoint.md](checkp
 | 7 | Performance & PPA measurements | [results/README.md](../results/README.md) (20 Phase 2 manifests across Spike, Verilator, VCS, and SAED32 DC, plus Phase 1 Spike evidence); final tables in [conclusion.md](conclusion.md) | Complete (cycles, CPI, Fmax, area, Tput/mm², full-model inst) |
 | 8 | Architecture design-space analysis | [docs/conclusion.md](conclusion.md), [docs/development-log.md](development-log.md), [hardware/eda/cache-experiment.md](../hardware/eda/cache-experiment.md), [stream-prefetch.md](../hardware/eda/stream-prefetch.md), [load-cache.md](../hardware/eda/load-cache.md), [write-buffer.md](../hardware/eda/write-buffer.md), [microkernel.md](../hardware/eda/microkernel.md), [p1-p7-timing.md](../hardware/eda/p1-p7-timing.md), [p12-p14-refinements.md](../hardware/eda/p12-p14-refinements.md), [systolic.md](../hardware/eda/systolic.md), [SW_MODEL_OPT.md](../experiments/deit-full-int8/SW_MODEL_OPT.md) | Complete (bottleneck → proposal → RTL → PPA progression, including rejected P12 BTB) |
 | 9 | Final presentation | Local slide deck (external to Git; midterm deck archived in repo root) | Pending assembly from saved manifests |
-| 10 | 6–8 page conference-style report | Final write-up (external to Git) | Pending assembly from saved manifests |
+| 10 | 6–8 page conference-style report | Outline in [report-outline.md](report-outline.md); final write-up external to Git | Pending assembly from saved manifests |
 
 ## Quantitative Target & Rubric Verification (§5, §7, §9)
 

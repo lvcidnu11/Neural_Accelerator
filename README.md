@@ -114,6 +114,7 @@ VCS / Design Compiler SAED32 synthesis commands.
 | Entry | Role |
 |---|---|
 | [**Final results & conclusions**](docs/conclusion.md) | Final tables, what each step bought, where the remaining instructions go, why we stop |
+| [Report outline](docs/report-outline.md) | Section-by-section plan for the 6–8 page paper, with the source of every table and figure |
 | [Development log](docs/development-log.md) | Chronological progression from B0 to `Xsa v0.3` + `--model-opt` |
 | [Implementation TODO](docs/implementation-todo.md) | Completed milestones (P1–P18) and final submission checklist |
 | [Final deliverables & rubric](docs/requirements.md) | Mapping to all 10 deliverables in [rv64imc_quantized_nn_term_project.md](rv64imc_quantized_nn_term_project.md) |

@@ -1,9 +1,9 @@
 {
   "experiment": "Final results check, reproduction from HEAD, and remaining-headroom (Amdahl) analysis",
   "date": "2026-12-09",
-  "branch": "rtl-systolic-array (after merging sw-layernorm-opt, 38d5fb4 + final fixes)",
+  "branch": "rtl-systolic-array (after merging sw-layernorm-opt, e7ee99d + final fixes)",
   "reproduced_from_head": {
-    "rtl_tile_images": "all 110 build_workloads.py images (small + large, every variant) byte-identical to the P18 commit 441094c",
+    "rtl_tile_images": "all 110 build_workloads.py images (small + large, every variant) byte-identical to the P18 commit f7d93da",
     "rtl_large_tile_cycles_verilator": {
       "q-ref (--zbkb --idiv-bits 1 --requant-pipe --systolic)": {
         "XS8-q": [

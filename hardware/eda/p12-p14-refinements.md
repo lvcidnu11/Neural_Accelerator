@@ -25,6 +25,10 @@ pipelines `requant8` cleanly across E → M:
   verifying no M-stage forwarding occurs while `RequantActiveM` is asserted.
 - Large `XP4-mk` on full + Zbkb + P1 (`idiv=1`) + P7: `48,697 → 47,671` cycles
   (`−1,026`, **0.939 IPC** at `+0` wait) and `55,248 → 54,203` (`−1,045` at `+3`).
+  These were measured before P13. With P13's R=2 tail routing in
+  `linear_kernel.h` the same core runs the large tile in `48,775` / `57,117`
+  cycles (44,718 retired); that is the number every later comparison
+  (P12 `bpred_0`, P11/P18 systolic, the final tables) uses.
 - SAED32 (`ws26`): **`845,334 µm²`** (`+0.20%` vs `idiv1-p7-full`),
   **`12.0906 ns`** (`82.71 MHz`). Wall-clock time on large `XP4-mk` reaches
   **`576.37 µs`** (+0: **`2.18×` speed / `1.67` Tput/mm²**) and **`655.35 µs`**

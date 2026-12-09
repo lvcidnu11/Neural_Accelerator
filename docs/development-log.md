@@ -123,10 +123,23 @@ Spike `Xsa v0.3` extension (`hardware/accel/spike_xsa.cc`,
 epilogue (`sa_store_rowq_lut` in `systolic_kernel.h`, RTL-verified in
 Verilator on CV-Wally `--systolic`), and ran all 12 blocks in Spike (all 14
 stage hashes and 1,000 exact logits match, `top1 = 38`). `Xsa v0.3` alone
-retires `212,060,759` instructions (`5.91` MAC/inst, `42.99×` vs B0,
+retires `211,895,252` instructions (`5.92` MAC/inst, `43.02×` vs B0,
 `3,288,324` divides); combining with `--model-opt` cuts retired instructions
-by `27.16%` to **`154,464,299`** (`8.12` MAC/inst, **`59.01×`** vs B0,
+by `27.18%` to **`154,298,792`** (`8.13` MAC/inst, **`59.08×`** vs B0,
 beating even the Spike DMA TPU + `--model-opt` at `158.26M`) and cuts
 divides by `99.63%` (`12,017`), unlocking the `12.00 ns` (`IDIV=1`) clock
 end-to-end. See `hardware/eda/systolic.md` and
 `results/xsa-deit-2026-12-09/summary.json`.
+
+2026-12-09: Final results check and conclusion (branch `rtl-systolic-array`).
+Re-ran every headline number from the merged tree. All RTL tile cycle counts
+reproduce exactly once two problems were fixed: the merge's runtime LUT
+branch in `systolic_kernel.h` (now a compile-time `linear_sa` overload, so all
+110 tile images are byte-identical to P18) and the `q-ref` flags in
+`docs/reproduction.md` (`--requant-pipe`, not `--requant-2cycle`). The README's
+CPU-only row is now the post-P13 `48,775` / `57,117` cycles. Full-model `Xsa
+v0.3 + --model-opt` retires `154,298,792` instructions (`59.08×` vs B0). The
+new per-operator breakdown (`attribute_spike.py`) shows GEMM at 47.1% and
+scalar softmax/LayerNorm/residual at 46.4%, so the remaining candidates are
+bounded at 1.56× (P17) and 1.86× (non-linear accelerator). The project stops
+here. See `docs/conclusion.md` and `results/final-2026-12-09/summary.json`.

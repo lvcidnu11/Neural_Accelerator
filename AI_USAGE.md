@@ -282,3 +282,22 @@ progression, tool versions, pinned patch hashes, and deliverable checklist,
 verified with `scripts/summarize_spike_results.py --check` and `git diff --check`,
 and fast-forwarded local `main` to `rtl-systolic-array`. No new simulations or
 synthesis runs were performed in this documentation wrap-up commit.
+
+2026-12-09, Claude Code (Claude Opus 5.5). Prompt: "its now merged with the
+software optimization and pushed to the repo check the results, conclude the
+project ogranize the results unless there are some other particularly
+meaningful optimizations left". Claude re-ran every headline RTL tile in
+Verilator (2-cycle reference, `P14-full`, `q-ref`, `q-full`) and every
+full-model Spike profile from the merged tree. It found that the merge's
+runtime LUT branch changed every `XS8-q` tile image and made the FC1+GELU LUT
+epilogue a compile-time choice (tile images byte-identical to P18; full-model
+`Xsa v0.3` counts now `211,895,252` and `154,298,792`). It also found that the
+README's CPU-only row predated P13 (`47,671` → `48,775` cycles) and that
+`docs/reproduction.md` staged `q-ref` with the wrong `requant8` variant and
+listed commands the scripts reject; all are corrected. Claude added the
+`XS8-qlut` systolic regression variant (122/122 on both cores; a LUT
+off-by-one mutant is caught), `experiments/deit-full-int8/attribute_spike.py`
+(per-operator instruction breakdown), `results/final-2026-12-09/summary.json`,
+and `docs/conclusion.md`, which concludes that no remaining optimization is
+both cheap and large (P17 ≤ 1.56×, non-linear accelerator ≤ 1.86× in
+full-model instructions). No synthesis was rerun; the RTL is unchanged.

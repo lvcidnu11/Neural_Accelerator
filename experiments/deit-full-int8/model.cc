@@ -189,8 +189,10 @@ void norm(const int8_t* x,int8_t* y,Params p,int index,int rows) {
 }
 void dense(const int8_t* x,int8_t* y,Params p,int index,int rows,int k,int n,const int8_t* lut=nullptr) {
 #ifdef PROJECT_SYSTOLIC
-  project::linear_sa(x,p.get<uint64_t>(index),p.get<int32_t>(index+1),
-                     p.get<uint64_t>(index+2),y,rows,k,n,lut);
+  if (lut) project::linear_sa(x,p.get<uint64_t>(index),p.get<int32_t>(index+1),
+                              p.get<uint64_t>(index+2),y,rows,k,n,lut);
+  else project::linear_sa(x,p.get<uint64_t>(index),p.get<int32_t>(index+1),
+                          p.get<uint64_t>(index+2),y,rows,k,n);
   return;
 #endif
 #ifdef PROJECT_PACKED

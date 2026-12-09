@@ -1,0 +1,306 @@
+{
+  "experiment": "Final results check, reproduction from HEAD, and remaining-headroom (Amdahl) analysis",
+  "date": "2026-12-09",
+  "branch": "rtl-systolic-array (after merging sw-layernorm-opt, 38d5fb4 + final fixes)",
+  "reproduced_from_head": {
+    "rtl_tile_images": "all 110 build_workloads.py images (small + large, every variant) byte-identical to the P18 commit 441094c",
+    "rtl_large_tile_cycles_verilator": {
+      "q-ref (--zbkb --idiv-bits 1 --requant-pipe --systolic)": {
+        "XS8-q": [
+          18814,
+          31087
+        ],
+        "XP4-mk": [
+          74991,
+          118302
+        ],
+        "retired_XS8-q": 9582
+      },
+      "q-full (+ --stream-prefetch --load-cache-sets 16 --write-buffer 4 --sb-reg-issue)": {
+        "XS8-q": [
+          12417,
+          26011
+        ],
+        "XP4-mk": [
+          48775,
+          57117
+        ]
+      },
+      "B1/X1/X2 on q-ref (run.sh verilator icache)": {
+        "B1": 1867122,
+        "X1": 253084,
+        "X2": 227002
+      },
+      "waits": [
+        0,
+        3
+      ]
+    },
+    "spike_full_model_retired": {
+      "cpu_xp4_mk": {
+        "retired": 422319950,
+        "elf_sha256_matches_manifest": true
+      },
+      "cpu_xp4_mk_plus_model_opt": {
+        "retired": 357464126,
+        "elf_sha256_matches_manifest": true
+      },
+      "spike_dma_tpu_plus_model_opt": {
+        "retired": 158258477,
+        "elf_sha256_matches_manifest": true
+      },
+      "xsa_v03_alone": {
+        "retired": 211895252,
+        "note": "new ELF: LUT epilogue made compile-time (was 212,060,759)"
+      },
+      "xsa_v03_plus_model_opt": {
+        "retired": 154298792,
+        "note": "new ELF: LUT epilogue made compile-time (was 154,464,299)"
+      }
+    },
+    "fixes": [
+      "systolic_kernel.h: FC1+GELU LUT epilogue chosen at compile time (separate linear_sa overload + sa_epilogue_q_lut); the merge had added a runtime branch that changed every XS8-q tile image (+37 retired, +69 cycles at +0)",
+      "docs/reproduction.md: q-ref/q-full/p14-full staged with the flags the manifests recorded (--requant-pipe, not --requant-2cycle; --write-buffer 4; --tile large); test, DC and Spike profile commands corrected to the real CLIs",
+      "test_systolic_shapes.py: XS8-qlut variant (FC1+GELU LUT path) and automatic simv discovery"
+    ]
+  },
+  "verification": {
+    "test_systolic_shapes": {
+      "q-ref": "122/122",
+      "q-full": "122/122",
+      "composition": "directed hazard image x 2 waits + 12 shapes x 5 variants (XS8, XS8-ab, XS8-q, XS8-rq, XS8-qlut) x 2 waits",
+      "lut_mutant": "LUT base offset +1 fails on all 12 shapes, only in XS8-qlut"
+    },
+    "spike_full_model": "every rerun: 14 stage hashes, 12 blocks, 1,000 exact logits, top1 = 38",
+    "summarize_spike_results_check": "PASS"
+  },
+  "attribution_tool": "experiments/deit-full-int8/attribute_spike.py (per-PC histogram difference mapped to ELF symbols; no rerun)",
+  "attribution": {
+    "cpu_xp4_mk_plus_model_opt": {
+      "elf_sha256": "07b4f58a2d1503b5fa58669d7e26f552ed89cd7e6dc11f2857d473cf7a275f12",
+      "retired": 357464126,
+      "by_class": {
+        "gemm: CPU microkernel": {
+          "retired": 273801808,
+          "pct": 76.6
+        },
+        "softmax": {
+          "retired": 32599992,
+          "pct": 9.12
+        },
+        "layernorm": {
+          "retired": 25165932,
+          "pct": 7.04
+        },
+        "residual": {
+          "retired": 13763016,
+          "pct": 3.85
+        },
+        "Eval (inlined attention glue)": {
+          "retired": 5575778,
+          "pct": 1.56
+        },
+        "gemm: CPU kernel": {
+          "retired": 5252275,
+          "pct": 1.47
+        },
+        "embedding": {
+          "retired": 1299615,
+          "pct": 0.36
+        },
+        "runtime": {
+          "retired": 5710,
+          "pct": 0.0
+        }
+      },
+      "top_functions": {
+        "project_r4_groups/1": 194411224,
+        "project_r4_groups_lut/1": 79390584,
+        "softmax_row/3": 32599992,
+        "norm/5": 25165932,
+        "residual/5": 13763016,
+        "Eval/2": 5575778,
+        "void project::linear_packed_body<4, true>/9": 4267891,
+        "embedding/3": 1299615,
+        "void project::linear_packed_body<4, false>/9": 984384
+      }
+    },
+    "spike_dma_tpu_plus_model_opt": {
+      "elf_sha256": "f76a15db15cb024996eef7eb1727e312d8cb787833967cd762b94583c1bce296",
+      "retired": 158258477,
+      "by_class": {
+        "gemm: dense / TPU dispatch": {
+          "retired": 58651489,
+          "pct": 37.06
+        },
+        "attention (other)": {
+          "retired": 55977790,
+          "pct": 35.37
+        },
+        "layernorm": {
+          "retired": 25643708,
+          "pct": 16.2
+        },
+        "residual": {
+          "retired": 14216904,
+          "pct": 8.98
+        },
+        "Eval (inlined attention glue)": {
+          "retired": 2465795,
+          "pct": 1.56
+        },
+        "embedding": {
+          "retired": 1299613,
+          "pct": 0.82
+        },
+        "runtime": {
+          "retired": 3178,
+          "pct": 0.0
+        }
+      },
+      "top_functions": {
+        "dense/8": 58651489,
+        "attention/1": 55977790,
+        "norm/5": 25643708,
+        "residual/5": 14216904,
+        "Eval/2": 2465795,
+        "embedding/3": 1299613
+      }
+    },
+    "xsa_v03_alone": {
+      "elf_sha256": "c911efc3f2e6f193f65cb78247292d8b62bdaeb39a0e32673d3293b6da851c3a",
+      "retired": 211895252,
+      "by_class": {
+        "residual": {
+          "retired": 59508476,
+          "pct": 28.08
+        },
+        "gemm: Xsa K-step feed (ld + sa.mac/sa.macb)": {
+          "retired": 55466549,
+          "pct": 26.18
+        },
+        "Eval (inlined attention glue)": {
+          "retired": 51560153,
+          "pct": 24.33
+        },
+        "layernorm": {
+          "retired": 28071253,
+          "pct": 13.25
+        },
+        "gemm: Xsa FC1+GELU LUT epilogue": {
+          "retired": 10242432,
+          "pct": 4.83
+        },
+        "gemm: Xsa operand staging (xt, abuf)": {
+          "retired": 4817072,
+          "pct": 2.27
+        },
+        "gemm: Xsa epilogue (sa.rdq + stores)": {
+          "retired": 2220907,
+          "pct": 1.05
+        },
+        "runtime": {
+          "retired": 8410,
+          "pct": 0.0
+        }
+      },
+      "top_functions": {
+        "residual/5": 59508476,
+        "Eval/2": 51560153,
+        "project::linear_sa/8": 41864885,
+        "norm/5": 28071253,
+        "project::linear_sa/9": 13601664,
+        "project::sa_epilogue_q_lut/4": 10242432,
+        "project::sa_build_xt/5": 3283110,
+        "project::sa_epilogue_q/3": 2220907,
+        "project::sa_fill_abuf/4": 1533962
+      }
+    },
+    "xsa_v03_plus_model_opt": {
+      "elf_sha256": "8a523a8d0de976f903dbb52b160e259c057c3b0ac7cc59b66609e56469e466d8",
+      "retired": 154298792,
+      "by_class": {
+        "gemm: Xsa K-step feed (ld + sa.mac/sa.macb)": {
+          "retired": 55466549,
+          "pct": 35.95
+        },
+        "softmax": {
+          "retired": 32599992,
+          "pct": 21.13
+        },
+        "layernorm": {
+          "retired": 25165932,
+          "pct": 16.31
+        },
+        "residual": {
+          "retired": 13763016,
+          "pct": 8.92
+        },
+        "gemm: Xsa FC1+GELU LUT epilogue": {
+          "retired": 10242432,
+          "pct": 6.64
+        },
+        "Eval (inlined attention glue)": {
+          "retired": 8714867,
+          "pct": 5.65
+        },
+        "gemm: Xsa operand staging (xt, abuf)": {
+          "retired": 4817072,
+          "pct": 3.12
+        },
+        "gemm: Xsa epilogue (sa.rdq + stores)": {
+          "retired": 2220907,
+          "pct": 1.44
+        },
+        "embedding": {
+          "retired": 1299615,
+          "pct": 0.84
+        },
+        "runtime": {
+          "retired": 8410,
+          "pct": 0.01
+        }
+      },
+      "top_functions": {
+        "project::linear_sa/8": 41864885,
+        "softmax_row/3": 32599992,
+        "norm/5": 25165932,
+        "residual/5": 13763016,
+        "project::linear_sa/9": 13601664,
+        "project::sa_epilogue_q_lut/4": 10242432,
+        "Eval/2": 8714867,
+        "project::sa_build_xt/5": 3283110,
+        "project::sa_epilogue_q/3": 2220907,
+        "project::sa_fill_abuf/4": 1533962,
+        "embedding/3": 1299615
+      }
+    }
+  },
+  "final_breakdown_xsa_v03_plus_model_opt": {
+    "retired": 154298792,
+    "gemm_on_xsa": {
+      "retired": 72746960,
+      "pct": 47.15
+    },
+    "softmax_layernorm_residual": {
+      "retired": 71528940,
+      "pct": 46.36
+    },
+    "attention_glue_and_embedding": {
+      "retired": 10014482,
+      "pct": 6.49
+    },
+    "fc1_gelu_lut_epilogue_instructions_per_row": 45.1,
+    "plain_epilogue_instructions_per_row": 4.25,
+    "k_step_feed_instructions_per_k_step": 2.78
+  },
+  "remaining_headroom_instruction_count_ceilings": {
+    "P17 weight buffer + sa.run (K-step feed -> 0)": 1.561,
+    "GELU LUT inside the requant engine (LUT epilogue -> plain epilogue)": 1.064,
+    "all GEMM-side instructions -> 0": 1.892,
+    "softmax + LayerNorm + residual -> 0": 1.864,
+    "P17 tile-level cycle ceiling at +0 (array-bound 3,072 cycles vs 12,417)": 4.04,
+    "note": "Ceilings assume the removed instructions cost nothing; they are upper bounds on full-model retired-instruction reduction, not cycle measurements."
+  },
+  "conclusion": "docs/conclusion.md"
+}

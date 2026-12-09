@@ -294,19 +294,20 @@ template<int R> inline void sa_store_rowq_lut(int8_t* y, const int8_t* lut_mid) 
   }
 }
 
-inline void sa_epilogue_q(int8_t* y, int n, int rows, const int8_t* lut = nullptr) {
-  if (lut) {
-    const int8_t* lm = lut + 128;
-    sa_store_rowq_lut<0>(y, lm);
-    if (rows > 1) sa_store_rowq_lut<1>(y + n, lm);
-    if (rows > 2) sa_store_rowq_lut<2>(y + 2*n, lm);
-    if (rows > 3) sa_store_rowq_lut<3>(y + 3*n, lm);
-    if (rows > 4) sa_store_rowq_lut<4>(y + 4*n, lm);
-    if (rows > 5) sa_store_rowq_lut<5>(y + 5*n, lm);
-    if (rows > 6) sa_store_rowq_lut<6>(y + 6*n, lm);
-    if (rows > 7) sa_store_rowq_lut<7>(y + 7*n, lm);
-    return;
-  }
+// Fused INT8 LUT epilogue (FC1+GELU): y = lut[sa.rdq row], lut indexed by value + 128.
+inline void sa_epilogue_q_lut(int8_t* y, int n, int rows, const int8_t* lut) {
+  const int8_t* lm = lut + 128;
+  sa_store_rowq_lut<0>(y, lm);
+  if (rows > 1) sa_store_rowq_lut<1>(y + n, lm);
+  if (rows > 2) sa_store_rowq_lut<2>(y + 2*n, lm);
+  if (rows > 3) sa_store_rowq_lut<3>(y + 3*n, lm);
+  if (rows > 4) sa_store_rowq_lut<4>(y + 4*n, lm);
+  if (rows > 5) sa_store_rowq_lut<5>(y + 5*n, lm);
+  if (rows > 6) sa_store_rowq_lut<6>(y + 6*n, lm);
+  if (rows > 7) sa_store_rowq_lut<7>(y + 7*n, lm);
+}
+
+inline void sa_epilogue_q(int8_t* y, int n, int rows) {
   if (rows == 8 && (reinterpret_cast<uintptr_t>(y) & 7) == 0) {
     // Full, aligned tile (n % 8 == 0, so every row is aligned): sa.rdq + sd.
     uint64_t* o = static_cast<uint64_t*>(__builtin_assume_aligned(y, 8));
@@ -332,14 +333,17 @@ inline void sa_epilogue_q(int8_t* y, int n, int rows, const int8_t* lut = nullpt
 // sa.fin of tile cb (the unit holds sa.cfg until the engine is done).
 #ifdef PROJECT_SA_RQ
 #define SA_CFG(cb) sa_cfg_tile(bias + 8*(cb), params + 8*(cb))
-#define SA_EPILOGUE(cb) sa_epilogue_q(y + 8*(cb), n, rows, lut)
+#define SA_EPILOGUE(cb) do { \
+    if constexpr (kLut) sa_epilogue_q_lut(y + 8*(cb), n, rows, lut); \
+    else sa_epilogue_q(y + 8*(cb), n, rows); } while (0)
 #else
 #define SA_CFG(cb) ((void)0)
 #define SA_EPILOGUE(cb) sa_epilogue(y + 8*(cb), n, rows, bias + 8*(cb), params + 8*(cb))
 #endif
-__attribute__((noinline)) inline void linear_sa(
+template<bool kLut>
+__attribute__((always_inline)) inline void linear_sa_body(
     const int8_t* x, const uint64_t* wsa, const int32_t* bias, const uint64_t* params,
-    int8_t* output, int m, int k, int n, const int8_t* lut = nullptr) {
+    int8_t* output, int m, int k, int n, const int8_t* lut) {
   alignas(8) static uint64_t xt[PROJECT_SA_MAXK];
   if (k > PROJECT_SA_MAXK || (n & 7) || k < 1) __builtin_trap();
   const int tiles = n/8;
@@ -381,6 +385,22 @@ __attribute__((noinline)) inline void linear_sa(
 }
 #undef SA_CFG
 #undef SA_EPILOGUE
+
+// y = requant(x * w + bias).
+__attribute__((noinline)) inline void linear_sa(
+    const int8_t* x, const uint64_t* wsa, const int32_t* bias, const uint64_t* params,
+    int8_t* output, int m, int k, int n) {
+  linear_sa_body<false>(x, wsa, bias, params, output, m, k, n, nullptr);
+}
+#ifdef PROJECT_SA_RQ
+// y = lut[requant(x * w + bias)], lut indexed by value + 128 (FC1+GELU).
+// Needs the fused requant engine: the LUT is applied to sa.rdq rows.
+__attribute__((noinline)) inline void linear_sa(
+    const int8_t* x, const uint64_t* wsa, const int32_t* bias, const uint64_t* params,
+    int8_t* output, int m, int k, int n, const int8_t* lut) {
+  linear_sa_body<true>(x, wsa, bias, params, output, m, k, n, lut);
+}
+#endif
 
 } // namespace project
 #endif

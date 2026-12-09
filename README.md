@@ -21,8 +21,10 @@ exploration (`qmac8`, `requant8`, functional DMA tile offload) through full
 
 All RTL runs execute the same bare-metal workload against an exact integer reference
 on a 64 KiB external AHB memory at `+0` and `+3` wait states (`16 KiB` 4-way I-cache,
-no byte-write D-cache). See [results/README.md](results/README.md) for all 15
-committed RTL/EDA manifests.
+no byte-write D-cache). See [results/README.md](results/README.md) for all 16
+committed RTL/EDA manifests. Every row was re-run from the final tree; the
+[final results and conclusions](docs/conclusion.md) give the step-by-step
+gains, rejected alternatives, remaining headroom, and why the project stops here.
 
 | Configuration (Core + Kernel) | Cycles (+0 / +3) | Retired | CPI (+0) | SAED32 Area (mm²) | Est. Period (ns) | Est. Time +0 (ms) | Speedup vs B1 (+0) | Tput/mm² vs B1 (+0) | Evidence |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -30,19 +32,19 @@ committed RTL/EDA manifests.
 | `X1` `qmac8` (2-cycle ref) | 253,084 / 360,466 | 125,471 | 2.02 | 0.6485 | 13.663 | 3.458 | 7.49× | 7.30× | [requant-2cycle](results/requant-2cycle-2026-12-08/summary.json) |
 | `X2` `qmac8` + `requant8` (2-cycle ref) | 227,002 / 334,009 | 114,209 | 1.99 | 0.6485 | 13.663 | 3.101 | 8.35× | 8.14× | [requant-2cycle](results/requant-2cycle-2026-12-08/summary.json) |
 | `XP4-tuned` packed 4-row (2-cycle ref) | 91,946 / 140,480 | 49,960 | 1.84 | 0.6485 | 13.663 | 1.256 | 20.61× | 20.09× | [requant-2cycle](results/requant-2cycle-2026-12-08/summary.json) |
-| `XP4-mk` on `P14-full` (SB + 2 KiB LC + WB + Zbkb + P1/P7/P14) | 47,671 / 54,203 | 44,753 | **1.06** | 0.8453 | 12.091 | 0.576 | 44.92× | 33.60× | [p12-p14](results/p12-p14-2026-12-08/summary.json) |
+| `XP4-mk` on `P14-full` (SB + 2 KiB LC + WB + Zbkb + P1/P7/P14) | 48,775 / 57,117 | 44,718 | **1.09** | 0.8453 | 12.091 | 0.590 | 43.90× | 32.84× | [p12-p14](results/p12-p14-2026-12-08/summary.json) |
 | **`XS8-q` (`Xsa v0.3`) on `q-ref`** (I-cache + Zbkb + `idiv=1`) | **18,814 / 31,087** | **9,582** | 1.96 | **0.8662** | **12.002** | **0.226** | **114.65×** | **83.69×** | [systolic](results/systolic-2026-12-09/summary.json) |
 | **`XS8-q` (`Xsa v0.3`) on `q-full`** (full mem + `Xsa v0.3`) | **12,417 / 26,011** | **9,582** | 1.30 | 1.0682 | 14.871 | **0.185** | **140.20×** | 82.99× | [systolic](results/systolic-2026-12-09/summary.json) |
 
 - **Design-space progression:** Every architectural addition addressed the measured bottleneck of the preceding step:
   1. `qmac8` + `requant8` cut scalar compute `8.2×` in cycles; splitting `requant8` into two cycles (`--requant-2cycle`) and later E→M pipelining (`--requant-pipe`) removed `requant8` from the critical path.
-  2. Four-row packed weights (`XP4-tuned`) + 6-stream LSU prefetch buffer (`--stream-prefetch`) + 2 KiB word-wide write-around load cache (`--load-cache-sets`) + 4-entry coalescing write buffer (`--write-buffer`) + Zbkb packing (`--zbkb`) + hand-scheduled R=4/R=2 assembly microkernels (`gen_microkernel.py`) + `IDIV_BITSPERCYCLE=1` + registered prefetch candidate (`--sb-reg-issue`) drove scalar/packed `XP4-mk` to **`0.939` IPC (`47,671` cycles, `12.09 ns`, `0.845 mm²`)**.
+  2. Four-row packed weights (`XP4-tuned`) + 6-stream LSU prefetch buffer (`--stream-prefetch`) + 2 KiB word-wide write-around load cache (`--load-cache-sets`) + 4-entry coalescing write buffer (`--write-buffer`) + Zbkb packing (`--zbkb`) + hand-scheduled R=4/R=2 assembly microkernels (`gen_microkernel.py`) + `IDIV_BITSPERCYCLE=1` + registered prefetch candidate (`--sb-reg-issue`) drove scalar/packed `XP4-mk` to **`0.917` IPC (`48,775` cycles, `12.09 ns`, `0.845 mm²`)** (`47,671` before P13's R=2 tail routing, which helps the small tile and costs the large one 2.3%).
   3. Because the CPU was then compute-bound (`92.7%` issue efficiency), **P11 + P18 (`Xsa v0.3`)** integrated a core-coupled 8×8 output-stationary systolic array with a 256×64 activation buffer/transposer and background fused requantizer (`sa_unit.sv`), achieving **`12,417` cycles (`15.83` MAC/cycle)** on `q-full` and **`3.02×` higher throughput/mm² than `P14-full XP4-mk`** on `q-ref` (`0.866 mm² @ 12.002 ns`, **`83.69×`** Tput/mm² over `B1`).
 
 ### 1B. Complete 12-Block DeiT-Tiny Instruction Counts (Spike)
 
 **The scalar baseline is 9.116 billion retired instructions; the final `Xsa v0.3` +
-`--model-opt` path is 0.154 billion (`59.01×`).** Every configuration runs the same
+`--model-opt` path is 0.154 billion (`59.08×`).** Every configuration runs the same
 12-block model, quantization, and synthetic input, and passes all **14 stage hashes**
 and all **1,000 exact final integer logits** (`top1 = 38`).
 
@@ -68,10 +70,10 @@ Follow-up end-to-end configurations (packed microkernel, bit-exact non-linear so
 | `XP4-mk` (P9+P13+Zbkb CPU microkernel) | 422,319,950 | 2.9686 | 21.58x | 3,288,324 | 5,970,392 | [xp4-mk.json](results/packed-inference-2026-12-08/xp4-mk.json) |
 | `XP4-mk` + `--model-opt` (non-linear + FC1 LUT) | 357,464,126 | 3.5072 | 25.50x | **12,017** | 5,970,392 | [sw-layernorm-opt](results/sw-layernorm-opt-2026-12-09/summary.json) |
 | `TPU` + `--model-opt` (functional DMA model) | 158,258,477 | 7.9217 | 57.60x | **12,017** | 5,970,392 | [sw-layernorm-opt](results/sw-layernorm-opt-2026-12-09/summary.json) |
-| **`Xsa v0.3` alone (`--systolic`)** | **212,060,759** | **5.9119** | **42.99x** | 3,288,324 | **0** | [xsa-deit](results/xsa-deit-2026-12-09/summary.json) |
-| **`Xsa v0.3` + `--model-opt`** | **154,464,299** | **8.1163** | **59.01x** | **12,017** | **0** | [xsa-deit](results/xsa-deit-2026-12-09/summary.json) |
+| **`Xsa v0.3` alone (`--systolic`)** | **211,895,252** | **5.9165** | **43.02x** | 3,288,324 | **0** | [xsa-deit](results/xsa-deit-2026-12-09/summary.json) |
+| **`Xsa v0.3` + `--model-opt`** | **154,298,792** | **8.1250** | **59.08x** | **12,017** | **0** | [xsa-deit](results/xsa-deit-2026-12-09/summary.json) |
 
-- **Software/Hardware synergy:** `--model-opt` eliminates **99.63%** of integer divides (`3,288,324 → 12,017`, `273.6×`), cutting divide cycles on the `12.002 ns` (`IDIV_BITSPERCYCLE = 1`) core from `~210.5M` to `~0.77M`, and trims `Xsa v0.3` retired instructions by `27.16%` (`212.06M → 154.46M`) — beating even the earlier functional DMA TPU (`158.26M`) because P18 background requantization removes all `5.97M` CPU `requant8` instructions.
+- **Software/Hardware synergy:** `--model-opt` eliminates **99.63%** of integer divides (`3,288,324 → 12,017`, `273.6×`), cutting divide cycles on the `12.002 ns` (`IDIV_BITSPERCYCLE = 1`) core from `~210.5M` to `~0.77M`, and trims `Xsa v0.3` retired instructions by `27.18%` (`211.90M → 154.30M`) — beating even the earlier functional DMA TPU (`158.26M`) because P18 background requantization removes all `5.97M` CPU `requant8` instructions.
 
 The model has **1,253,683,200 useful mathematical MACs**. MAC/instruction is
 useful model MACs divided by **CPU retired instructions**; for TPU and `Xsa` the
@@ -111,11 +113,12 @@ VCS / Design Compiler SAED32 synthesis commands.
 
 | Entry | Role |
 |---|---|
+| [**Final results & conclusions**](docs/conclusion.md) | Final tables, what each step bought, where the remaining instructions go, why we stop |
 | [Development log](docs/development-log.md) | Chronological progression from B0 to `Xsa v0.3` + `--model-opt` |
 | [Implementation TODO](docs/implementation-todo.md) | Completed milestones (P1–P18) and final submission checklist |
 | [Final deliverables & rubric](docs/requirements.md) | Mapping to all 10 deliverables in [rv64imc_quantized_nn_term_project.md](rv64imc_quantized_nn_term_project.md) |
 | [CV-Wally RTL & EDA runbook](hardware/eda/README.md) | Pinned CV-Wally patch, Verilator/VCS/DC flow, and baseline SAED32 numbers |
-| [Systolic array (`Xsa v0.3`)](hardware/eda/systolic.md) | P11 + P18 RTL, 98/98 shape tests, SAED32 PPA, and full DeiT-Tiny integration |
+| [Systolic array (`Xsa v0.3`)](hardware/eda/systolic.md) | P11 + P18 RTL, 122/122 shape tests, SAED32 PPA, and full DeiT-Tiny integration |
 | [Memory & microkernel studies](hardware/eda/) | [cache](hardware/eda/cache-experiment.md) · [stream-prefetch](hardware/eda/stream-prefetch.md) · [load-cache](hardware/eda/load-cache.md) · [write-buffer](hardware/eda/write-buffer.md) · [zbkb](hardware/eda/zbkb-pack.md) · [microkernel](hardware/eda/microkernel.md) · [P1+P7](hardware/eda/p1-p7-timing.md) · [P12–P16](hardware/eda/p12-p14-refinements.md) |
 | [Non-linear & FC1 software opt](experiments/deit-full-int8/SW_MODEL_OPT.md) | Bit-exact LayerNorm, Softmax, Residual LUTs, and FC1+GELU microkernel |
 | [Results manifest index](results/README.md) | Index of all Spike, Verilator, VCS, and SAED32 JSON evidence |
@@ -380,8 +383,10 @@ Do not use `git add -f` to include downloads or new build artifacts.
   plus directed forwarding/trap/squash tests (`test_requant_pipeline.py`),
   42 random coherence tests with mutant checks across `stream_prefetch.sv`,
   `load_cache.sv`, and `write_buffer.sv`, 24/24 R=2 and 8/8 FC1+GELU LUT
-  microkernel Verilator runs, and 98/98 edge-shape runs + 6 directed cases +
-  7 caught RTL mutants for `sa_unit.sv` (`Xsa v0.3`), cross-checked between
+  microkernel Verilator runs, and 122/122 systolic regression runs (directed
+  hazards + 12 edge shapes × 5 kernel variants including the FC1+GELU LUT
+  epilogue, × 2 waits) + 6 directed cases + 7 caught RTL mutants for
+  `sa_unit.sv` (`Xsa v0.3`), cross-checked between
   Verilator 5.050 and Synopsys VCS T-2022.06 (with SAED32 SRAM macro models).
 - **Interpretation:** Spike retired instructions are not RTL cycles, and
   Design Compiler SAED32 clock periods and cell areas are pre-layout wire-load
@@ -424,10 +429,13 @@ Start reading [linear_kernel.h](experiments/tflm-linear/linear_kernel.h),
    and clock estimates (`12.00–14.87 ns`) are pre-layout wire-load synthesis
    results without P&R or power analysis. RTL cycle counts are measured on
    representative FC tiles (`2×192×8` and `16×192×64` plus edge shapes); full
-   12-block DeiT-Tiny is measured in Spike (`154.5M` retired on `Xsa v0.3 + --model-opt`).
-3. **Slow-memory systolic bottleneck (optional P17):** At `+3` AHB wait states,
-   `XS8-q` re-streams weights across 8-row blocks; a weight buffer + `sa.run`
-   sequencer is documented as future work in [hardware/eda/systolic.md](hardware/eda/systolic.md).
+   12-block DeiT-Tiny is measured in Spike (`154.3M` retired on `Xsa v0.3 + --model-opt`).
+3. **Remaining headroom (not pursued):** On `Xsa v0.3 + --model-opt`, GEMM is
+   47.1% of retired instructions and scalar softmax/LayerNorm/residual 46.4%.
+   A weight buffer + `sa.run` sequencer (P17) could remove at most 1.56× of
+   the full-model instructions (up to 4.0× on the tile at +0, and it fixes
+   the +3 wait slowdown); a non-linear accelerator at most 1.86×. Both are new
+   RTL blocks; see [docs/conclusion.md](docs/conclusion.md#5-why-we-stop-here).
 4. **Final report & presentation:** Code, RTL, verification, SAED32 synthesis,
    and reproducibility manifests (deliverables 1–8) are complete; the 6–8 page
    conference-style paper and final presentation (deliverables 9–10) remain to

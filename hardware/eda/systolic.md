@@ -314,7 +314,9 @@ tile t+1) none of these stalls fire on the large tile.
 
 **Verification.**
 - `test_systolic_shapes.py`: 98/98 (directed test, plus 12 shapes ×
-  `XS8`/`XS8-ab`/`XS8-q`/`XS8-rq` × 2 wait settings).
+  `XS8`/`XS8-ab`/`XS8-q`/`XS8-rq` × 2 wait settings). With the `XS8-qlut`
+  variant added for the full-model FC1+GELU path (below), 122/122 on both
+  `q-ref` and `q-full`.
 - `xsa_directed.cc` adds two cases, checked against `sa.rd` + `requant8`
   with saturating, rounding, wrapping and shift-edge parameters:
   - `sa.rdq` right after `sa.fin`;
@@ -330,7 +332,10 @@ Merged `sw-layernorm-opt` into `rtl-systolic-array`, built a standalone Spike
 extension for `Xsa v0.3` ([`spike_xsa.cc`](../accel/spike_xsa.cc),
 `build_spike_xsa.py`), added a fused GELU LUT epilogue (`sa_store_rowq_lut` +
 Zbkb packing) to [`systolic_kernel.h`](../../experiments/tflm-linear/systolic_kernel.h)
-for all 12 FC1 layers (verified in Verilator RTL on CV-Wally `--systolic`),
+for all 12 FC1 layers (verified in Verilator RTL on CV-Wally `--systolic` by
+the `XS8-qlut` regression variant; selected at compile time through a separate
+`linear_sa` overload, so the plain kernel and every RTL tile image are
+byte-identical to P18),
 and repacked all 14 DeiT-Tiny blobs into `[N/8][K][8]` layout via
 [`repack_systolic.py`](../../experiments/deit-full-int8/repack_systolic.py).
 
@@ -346,18 +351,18 @@ runs match all 14 stage hashes and all 1,000 exact logits (`top1 = 38`):
 | X2 (`qmac8` + `requant8`) | 830,264,926 | 3,288,324 | — | — | 1.5100 | 10.98× |
 | CPU `XP4-mk` + `--model-opt` | 357,464,126 | 12,017 | 4,943,484 | 10,669,930 | 3.5072 | 25.50× |
 | Spike DMA TPU (`tpu-inline-hoist`) | 214,329,448 | 3,288,324 | — | — | 5.8493 | 42.53× |
-| **`Xsa v0.3` alone** (`--systolic`) | **212,060,759** | 3,288,324 | 20,412,145 | 19,545,170 | **5.9119** | **42.99×** |
+| **`Xsa v0.3` alone** (`--systolic`) | **211,895,252** | 3,288,324 | 20,411,938 | 19,449,945 | **5.9165** | **43.02×** |
 | Spike DMA TPU + `--model-opt` | 158,258,477 | 12,017 | 9,773,950 | 17,091,969 | 7.9217 | 57.60× |
-| **`Xsa v0.3` + `--model-opt`** | **154,464,299** | **12,017** | **4,556,484** | **10,496,882** | **8.1163** | **59.01×** |
+| **`Xsa v0.3` + `--model-opt`** | **154,298,792** | **12,017** | **4,556,277** | **10,401,657** | **8.1250** | **59.08×** |
 
 - **Core-coupled `Xsa v0.3` beats the earlier DMA TPU Spike model** even in
-  raw CPU retired instructions (`154.46M` vs `158.26M`) because P18 fused
+  raw CPU retired instructions (`154.30M` vs `158.26M`) because P18 fused
   requantization eliminates the 5.97M-instruction CPU `requant8` epilogue.
 - **Software/hardware synergy:** without `--model-opt`, non-linear operators
   and 3.29M LayerNorm/Softmax divides (`210.5M` cycles on `IDIV=1`) would
   dominate `Xsa v0.3` end-to-end runtime. Combining `--model-opt` cuts
-  retired instructions by **−27.16%** (`212.06M → 154.46M`), stores by
-  **−77.7%**, branches by **−46.3%**, and divides by **−99.63%** (`0.77M`
+  retired instructions by **−27.18%** (`211.90M → 154.30M`), stores by
+  **−77.7%**, branches by **−46.5%**, and divides by **−99.63%** (`0.77M`
   cycles on `IDIV=1`), fully unlocking the `12.002 ns` reference + `Xsa v0.3`
   clock end-to-end.
 
@@ -369,6 +374,9 @@ Raw data: [`results/xsa-deit-2026-12-09/summary.json`](../../results/xsa-deit-20
    tile in a second buffer and run `K` steps from both buffers with one
    instruction (`sa.run`). The CPU then only fills buffers and runs the
    epilogue, the array works K cycles per tile on its own, and at +3 the
-   bus carries each weight and activation byte once.
+   bus carries each weight and activation byte once. Not pursued: the
+   K-step feed it removes is 35.9% of full-model instructions (≤ 1.56×),
+   up to 4.0× on the tile at +0; see
+   [conclusion.md](../../docs/conclusion.md#5-why-we-stop-here).
 2. ~~**Fused requant.**~~ Done as P18 (above).
-3. ~~**End-to-end DeiT-Tiny.**~~ Done above (`154.46M` retired, `59.01×` vs B0).
+3. ~~**End-to-end DeiT-Tiny.**~~ Done above (`154.30M` retired, `59.08×` vs B0).

@@ -119,9 +119,12 @@ for full quantitative rationale:
   hardware transposer). Large `XS8-ab` on the full configuration: 18,293
   (+0) and 32,470 (+3), 2.67× and 1.76× over `XP4-mk`. See
   [systolic.md](../hardware/eda/systolic.md).
-- [ ] **P17 — Systolic weight buffer and sequencer**: at +3 `XS8-ab` is
+- [ ] **P17 — Systolic weight buffer and sequencer** (not pursued; see
+  [conclusion.md](conclusion.md#5-why-we-stop-here)): at +3 `XS8-ab` is
   bound by weights re-streamed per 8-row block. Add a weight tile buffer and
-  an `sa.run` instruction that steps `K` from both buffers.
+  an `sa.run` instruction that steps `K` from both buffers. Ceiling: the
+  K-step feed it removes is 35.9% of full-model instructions (≤ 1.56×), up to
+  4.0× on the tile at +0.
 - [x] **P18 — Fused requant**: the epilogue was about 40% of `XS8-ab`
   instructions. Done on 2026-12-09 as a background requant engine in the
   systolic unit (`sa.cfg`, `sa.rdq`, Xsa v0.3). Large `XS8-q` on the full
@@ -202,8 +205,8 @@ for full quantitative rationale:
   256-entry `residual` LUTs, and `project_r4_groups_lut` for FC1+GELU: full
   DeiT-Tiny drops further to **`357,464,126`** on CPU (`25.50×` vs B0, `3.51`
   MACs/inst), **`158,258,477`** on Spike DMA TPU (`57.60×` vs B0, `7.92`
-  MACs/inst), and **`154,464,299`** on core-coupled **`Xsa v0.3` + `--model-opt`**
-  (`212,060,759` for `Xsa v0.3` alone; **`59.01×`** vs B0, **`8.12`** MACs/inst,
+  MACs/inst), and **`154,298,792`** on core-coupled **`Xsa v0.3` + `--model-opt`**
+  (`211,895,252` for `Xsa v0.3` alone; **`59.08×`** vs B0, **`8.13`** MACs/inst,
   `0` `requant8`, `sa_store_rowq_lut` RTL-verified in Verilator),
   unlocking `IDIV_BITSPERCYCLE = 1` (`12.00–12.09 ns`) end-to-end. See
   [xp4-mk.json](../results/packed-inference-2026-12-08/xp4-mk.json) ·
@@ -221,6 +224,14 @@ for full quantitative rationale:
   commands, tool versions, pinned CV-Wally revision/patch SHA-256, and full
   results manifest (Phase 1 Spike + Phase 2 CV-Wally RTL / SAED32 / `Xsa v0.3`
   + `--model-opt`), verified with `summarize_spike_results.py --check`.
+- [x] Final results check (2026-12-09): re-ran every headline RTL tile
+  (`B1`/`X1`/`X2`/`XP4-tuned` on the 2-cycle reference, `XP4-mk` on
+  `P14-full`, `XS8-q` on `q-ref`/`q-full`) and every full-model Spike count
+  from the final tree; fixed the systolic LUT epilogue so tile images are
+  byte-identical to P18, corrected `reproduction.md`, added the `XS8-qlut`
+  regression variant (122/122 on both cores), and wrote
+  [conclusion.md](conclusion.md) with the per-operator breakdown and the
+  remaining-headroom ceilings ([final manifest](../results/final-2026-12-09/summary.json)).
 - [ ] Assemble the final presentation and 6–8 page paper. Show the baseline,
   software packing, ISA, cache/memory hierarchy, microkernel, timing/pipelining,
   `Xsa v0.3`, and `--model-opt` ablations with their measurement scope. Use

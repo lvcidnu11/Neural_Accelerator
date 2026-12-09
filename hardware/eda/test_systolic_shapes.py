@@ -13,8 +13,11 @@ A directed image (xsa_directed.cc) first checks the interlocks at their
 tightest spacing: sa.rd right after sa.fin, sa.macb right after sa.ldx, a
 one-step tile, and a buffered tile re-read after sa.fin.
 
-<stage-dir> is a prepare.py --systolic bundle with a compiled custom model at
-obj/simv. With --baseline <simv>, every image must trap on the baseline core.
+<stage-dir> is a prepare.py --systolic bundle after `sh run.sh verilator icache`
+(the newest verilator.*/custom/simv is used; obj/simv overrides it). The
+XS8-qlut variant routes every tile through the FC1+GELU LUT epilogue with a
+self-inverse table. With --baseline <simv>, every image must trap on the
+baseline core.
 """
 
 import argparse
@@ -41,13 +44,37 @@ VARIANTS = {
     "XS8-ab": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_ABUF=256", "-march=rv64imc_zicsr_zbkb"],
     "XS8-q": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_ABUF=256", "-DPROJECT_SA_RQ", "-march=rv64imc_zicsr_zbkb"],
     "XS8-rq": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_RQ", "-march=rv64imc_zicsr_zbkb"],
+    # FC1+GELU path of the full model: sa.rdq row -> 256-entry LUT -> Zbkb pack.
+    "XS8-qlut": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_ABUF=256", "-DPROJECT_SA_RQ",
+                 "-DPROJECT_SA_TEST_LUT", "-march=rv64imc_zicsr_zbkb"],
 }
+# A self-inverse, non-trivial table (lut[v + 128] = v ^ 0x5a): a wrong index or
+# byte lane changes the output, and undoing the XOR after the call lets the
+# fixture's plain requant8 expected output still be the reference.
+LUT_PRELUDE = ("#ifdef PROJECT_SA_TEST_LUT\n"
+               "alignas(8) static int8_t sa_test_lut[256];\n"
+               "#endif\n")
+
+
+def add_test_lut(source: str, shape) -> str:
+    m, k, n = shape
+    call = f"project::linear_sa(x0,sa_packed.data(),bias0,params.data(),output0,{m},{k},{n});"
+    if source.count(call) != 1:
+        raise ValueError("could not locate the linear_sa call")
+    lut_call = (
+        "\n#ifdef PROJECT_SA_TEST_LUT\n"
+        "for(int v=0;v<256;++v) sa_test_lut[v]=int8_t((v-128)^0x5a);\n"
+        f"project::linear_sa(x0,sa_packed.data(),bias0,params.data(),output0,{m},{k},{n},sa_test_lut);\n"
+        f"for(int j=0;j<{m * n};++j) output0[j]=int8_t(output0[j]^0x5a);\n"
+        f"#else\n{call}\n#endif\n")
+    source = source.replace(call, lut_call)
+    return source.replace('extern "C" int main(){', LUT_PRELUDE + 'extern "C" int main(){', 1)
 
 
 def build(out: Path, shape, compiler: Path):
     out.mkdir(parents=True)
     fixture, _, _ = build_workloads.generate_fixture(shape)
-    (out / "kernel.cc").write_text(build_workloads.make_packed_source(fixture, shape, any_k=True))
+    (out / "kernel.cc").write_text(add_test_lut(build_workloads.make_packed_source(fixture, shape, any_k=True), shape))
     for directory, names in (("tflm-linear", ["linear_kernel.h", "systolic_kernel.h"]),
                              ("qmac8-requant-spike", ["qmac8.h", "requant8.h"])):
         (out / directory).mkdir()
@@ -84,6 +111,16 @@ def build_directed(out: Path, compiler: Path) -> Path:
     return out / "directed.mem"
 
 
+def find_simv(stage: Path) -> Path:
+    """stage/obj/simv if present, else the newest `sh run.sh verilator` custom build."""
+    if (stage / "obj/simv").exists():
+        return (stage / "obj/simv").resolve()
+    builds = sorted(stage.glob("verilator.*/custom/simv"), key=lambda p: p.stat().st_mtime)
+    if not builds:
+        raise SystemExit(f"no simulator in {stage}: run `sh {stage}/run.sh verilator icache` first")
+    return builds[-1].resolve()
+
+
 def run(simv: Path, image: Path, wait: int, *extra):
     proc = subprocess.run([str(simv), f"+image={image}", f"+wait_cycles={wait}", *extra],
                           cwd=simv.parent, capture_output=True, text=True, timeout=1800)
@@ -99,7 +136,7 @@ def main():
                         help="optional baseline (EnableCustom=0) simv; every image must trap there")
     parser.add_argument("--compiler", type=Path, default=build_workloads.DEFAULT_GCC)
     args = parser.parse_args()
-    simv = (args.stage / "obj/simv").resolve()
+    simv = find_simv(args.stage)
     failures = 0
     total = 0
     with tempfile.TemporaryDirectory() as tmp:

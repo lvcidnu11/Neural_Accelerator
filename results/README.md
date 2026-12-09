@@ -23,11 +23,12 @@ large build trees are excluded by `.gitignore` and reproduced from source.
 | [zbkb-pack-2026-12-08/](zbkb-pack-2026-12-08/summary.json) | P8: CV-Wally Zbkb `packh`/`packw` epilogue (`0.8444 mm²`, `60,111`/`65,577` cyc) | [zbkb-pack.md](../hardware/eda/zbkb-pack.md) |
 | [microkernel-2026-12-08/](microkernel-2026-12-08/summary.json) | P9: Stall attribution + R=4 hand-scheduled assembly microkernel `XP4-mk` (`48,299`/`53,940` cyc) | [microkernel.md](../hardware/eda/microkernel.md) |
 | [p1-p7-timing-2026-12-08/](p1-p7-timing-2026-12-08/summary.json) | P1 (`IDIV_BITSPERCYCLE=1`) + P7 (`--sb-reg-issue`): `13.65 → 12.14 ns` (`0.8437 mm²`) | [p1-p7-timing.md](../hardware/eda/p1-p7-timing.md) |
-| [p12-p14-2026-12-08/](p12-p14-2026-12-08/summary.json) | P14 E→M pipelined `requant8` (`47,671`/`54,203` cyc, `0.8453 mm²`, `12.09 ns`), P13 R=2 microkernel, P12 BTB ablation (rejected) | [p12-p14-refinements.md](../hardware/eda/p12-p14-refinements.md) |
+| [p12-p14-2026-12-08/](p12-p14-2026-12-08/summary.json) | P14 E→M pipelined `requant8` (`47,671`/`54,203` cyc, `0.8453 mm²`, `12.09 ns`; `48,775`/`57,117` after P13), P13 R=2 microkernel, P12 BTB ablation (rejected) | [p12-p14-refinements.md](../hardware/eda/p12-p14-refinements.md) |
 | [packed-inference-2026-12-08/](packed-inference-2026-12-08/xp4-mk.json) | P16: Full 12-block DeiT-Tiny `XP4-mk` Spike profile (`422,319,950` retired, `21.58×` vs B0) | [p12-p14-refinements.md](../hardware/eda/p12-p14-refinements.md) |
 | [sw-layernorm-opt-2026-12-09/](sw-layernorm-opt-2026-12-09/summary.json) | Bit-exact `--model-opt`: divides `3.29M → 12,017` (`-99.63%`); CPU `357.46M` (`25.50×`), TPU `158.26M` (`57.60×`) | [SW_MODEL_OPT.md](../experiments/deit-full-int8/SW_MODEL_OPT.md) |
 | [systolic-2026-12-09/](systolic-2026-12-09/summary.json) | P11 + P18 (`Xsa v0.3`): `XS8-q` `18,814`/`31,087` cyc on `q-ref` (`0.8662 mm²`, `12.00 ns`, `3.02×` Tput/mm² vs P14) and `12,417`/`26,011` on `q-full` (`1.0682 mm²`, `14.87 ns`) | [systolic.md](../hardware/eda/systolic.md) |
-| [xsa-deit-2026-12-09/](xsa-deit-2026-12-09/summary.json) | Full 12-block DeiT-Tiny Spike on `Xsa v0.3` alone (`212.06M`) and `Xsa v0.3 + --model-opt` (`154.46M`, `59.01×` vs B0, `8.12` MAC/inst) | [systolic.md](../hardware/eda/systolic.md) |
+| [xsa-deit-2026-12-09/](xsa-deit-2026-12-09/summary.json) | Full 12-block DeiT-Tiny Spike on `Xsa v0.3` alone (`211.90M`) and `Xsa v0.3 + --model-opt` (`154.30M`, `59.08×` vs B0, `8.13` MAC/inst) | [systolic.md](../hardware/eda/systolic.md) |
+| [final-2026-12-09/](final-2026-12-09/summary.json) | Final check: every headline RTL tile and full-model count re-run from the final tree; per-operator instruction breakdown of `Xsa v0.3 + --model-opt` (GEMM 47.1%, softmax/LayerNorm/residual 46.4%) and remaining-headroom ceilings; 122/122 systolic regression on `q-ref` and `q-full` | [conclusion.md](../docs/conclusion.md) |
 
 ## Phase 1: Measured Spike ISA Evidence (Oct–Nov 2026)
 

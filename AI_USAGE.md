@@ -194,3 +194,28 @@ interleave path and the `XP4-mk`/`XP4-il` variants. Claude ran regressions,
 edge-shape tests and mutants in Verilator. Results are in
 `results/microkernel-2026-12-08/summary.json` and
 `hardware/eda/microkernel.md`.
+
+2026-12-08/09, Antigravity (Gemini 4 Neon). Prompts: "started woroking on todo
+on my rtl-systolic-array branch" (selected P1 + P7) and "once its done just
+proceed to the next and keep going refine everything you can". Antigravity
+implemented P1 (`prepare.py --idiv-bits {1,2,4}` for `IDIV_BITSPERCYCLE`) and
+P7 (`hardware/eda/stream_prefetch.sv` 9-bit intra-page adder and `REG_ISSUE=1`
+/ `--sb-reg-issue` registered prefetch candidate with stale-candidate
+assertion), verified all 42 random coherence runs in `test_stream_prefetch.py`
+and `test_write_buffer.py` (both `REG_ISSUE=0` and `1`), ran full-core
+Verilator regressions, and ran SAED32 Design Compiler synthesis on `ws26`
+(`results/p1-p7-timing-2026-12-08/summary.json`,
+`hardware/eda/p1-p7-timing.md`). Antigravity then implemented P14
+(`hardware/eda/requant8_pipe.sv` and `prepare.py --requant-pipe` E→M pipelined
+`requant8` with `RequantStallD`), P13 (`project_r2_groups` R=2 microkernel in
+`hardware/eda/gen_microkernel.py` and `experiments/tflm-linear/linear_kernel.h`),
+P12 (`prepare.py --bpred-bits` branch predictor ablation and `kernel_tb.sv`
+speculative out-of-range fetch handling), P16 (`--packed-mk` full 12-block
+DeiT-Tiny Spike build/profile in `experiments/deit-full-int8/build.py` and
+`profile_spike.py`), and exported/verified `hardware/eda/cvw-qmac-integration.patch`.
+Verification included 6/6 `test_requant_pipeline.py` runs, 24/24 R=2 edge-shape
+Verilator runs, full DeiT-Tiny Spike correctness (14 stage hashes, 1,000
+logits), and SAED32 synthesis on `ws26` (`p14-full`, `p14-bp8-full`,
+`p14-ref`). Results are in `results/p12-p14-2026-12-08/summary.json`,
+`results/packed-inference-2026-12-08/xp4-mk.json`, and
+`hardware/eda/p12-p14-refinements.md`.

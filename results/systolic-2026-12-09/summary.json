@@ -1,0 +1,145 @@
+{
+ "date": "2026-12-09",
+ "step": "P11 core-coupled 8x8 systolic array (Xsa v0.2)",
+ "stage_flags": {
+  "reference": "--zbkb --idiv-bits 1 --requant-pipe --systolic",
+  "full": "--zbkb --stream-prefetch --load-cache-sets 16 --write-buffer 4 --sb-reg-issue --idiv-bits 1 --requant-pipe --systolic"
+ },
+ "unit": {
+  "rows": 8,
+  "cols": 8,
+  "dataflow": "output-stationary",
+  "abuf_depth_words": 256,
+  "abuf_macros": "2x SRAM1RW256x32"
+ },
+ "roi_cycles": {
+  "large_16x192x64": {
+   "reference": {
+    "XP4-mk": [
+     74991,
+     118302
+    ],
+    "XS8": [
+     37992,
+     62406
+    ],
+    "XS8-ab": [
+     23446,
+     37171
+    ]
+   },
+   "full": {
+    "XP4-mk": [
+     48775,
+     57117
+    ],
+    "XS8": [
+     33128,
+     55312
+    ],
+    "XS8-ab": [
+     18293,
+     32470
+    ]
+   },
+   "retired": {
+    "XP4-mk": 44718,
+    "XS8": 20573,
+    "XS8-ab": 13246
+   },
+   "waits": [
+    0,
+    3
+   ]
+  },
+  "small_2x192x8": {
+   "reference": {
+    "XP4-mk": [
+     1981,
+     3589
+    ],
+    "XS8": [
+     5727,
+     9012
+    ],
+    "XS8-ab": [
+     2667,
+     4593
+    ]
+   },
+   "full": {
+    "XP4-mk": [
+     1353,
+     2588
+    ],
+    "XS8": [
+     4713,
+     7081
+    ],
+    "XS8-ab": [
+     1927,
+     3320
+    ]
+   },
+   "waits": [
+    0,
+    3
+   ]
+  }
+ },
+ "synthesis_saed32_rvt_tt": {
+  "target_2.0ns": {
+   "p14-ref": {
+    "area_um2": 650381.32,
+    "period_ns": 12.1202,
+    "sram_macros": 24
+   },
+   "sa-ref": {
+    "area_um2": 830802.58,
+    "period_ns": 12.023,
+    "sram_macros": 26
+   },
+   "p14-full": {
+    "area_um2": 845333.8,
+    "period_ns": 12.0906,
+    "sram_macros": 32
+   },
+   "sa-full": {
+    "area_um2": 1033298.81,
+    "period_ns": 13.5573,
+    "sram_macros": 34
+   },
+   "sa-full-nobias": {
+    "area_um2": 1027655.8,
+    "period_ns": 13.4984,
+    "sram_macros": 34
+   }
+  },
+  "target_12.1ns": {
+   "p14-full": {
+    "area_um2": 768436.94,
+    "period_ns": 29.1903
+   },
+   "sa-full": {
+    "area_um2": 934006.78,
+    "period_ns": 26.9759
+   }
+  },
+  "sa_unit_area_um2": {
+   "total": 187223.68,
+   "array": 103724.3,
+   "abuf": 54707.15
+  },
+  "note": "Critical path is the single-cycle multiplier in every run; the reported period varies by more than 1.5 ns between equivalent designs, so the sa-full gap at 2.0 ns is treated as flow noise."
+ },
+ "verification": {
+  "edge_shapes": "72/72 (test_systolic_shapes.py)",
+  "directed": "xsa_directed.cc passes at +0/+3; baseline core traps",
+  "mutants_caught": [
+   "no transpose",
+   "no buffer-word forwarding",
+   "sa.macb interlock removed",
+   "sa.rd interlock removed"
+  ]
+ }
+}

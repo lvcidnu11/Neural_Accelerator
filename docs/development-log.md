@@ -93,3 +93,14 @@ The [implementation TODO](implementation-todo.md) tracks completed validation
 gates, optional next experiments, and final submission packaging.
 Use [AI_USAGE.md](../AI_USAGE.md) for assistance disclosures and Git history
 for individual changes.
+
+2026-12-09: P11 core-coupled systolic array (branch `rtl-systolic-array`).
+The 8×8 output-stationary array from `hardware/accel` is now inside the
+CV-Wally pipeline as Xsa custom instructions (`prepare.py --systolic`,
+`hardware/accel/rtl/sa_unit.sv`). It adds a 256×64 activation buffer
+filled through a hardware transposer and overlaps readout with the next
+tile. Large `XS8-ab` runs at 18,293 (+0) and 32,470 (+3) cycles on the
+full configuration, 2.67× and 1.76× faster than `XP4-mk`. Verified by
+72/72 edge-shape runs, a directed hazard test that catches four RTL
+mutants, and SAED32 synthesis on `ws26`. See `hardware/eda/systolic.md`
+and `results/systolic-2026-12-09/summary.json`.

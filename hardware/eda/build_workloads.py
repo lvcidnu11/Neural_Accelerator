@@ -67,6 +67,17 @@ constexpr auto packed_params() {
 static constexpr auto packed = packed_weights();
 static constexpr auto params = packed_params();
 #endif
+#ifdef PROJECT_SA
+constexpr auto sa_weights() {
+  std::array<uint64_t, sizeof(w0) / 8> words{};
+  for (int cb = 0; cb < TileN / 8; ++cb)
+    for (int k = 0; k < TileK; ++k)
+      for (int c = 0; c < 8; ++c)
+        words[cb * TileK + k] |= uint64_t(uint8_t(w0[(8*cb + c) * TileK + k])) << (8*c);
+  return words;
+}
+static constexpr auto sa_packed = sa_weights();
+#endif
 """
 
 
@@ -156,9 +167,9 @@ def generate_fixture(primary_shape, seed=SEED):
     return code, shapes, shape_records
 
 
-def make_packed_source(fixture_source: str, shape) -> str:
+def make_packed_source(fixture_source: str, shape, any_k: bool = False) -> str:
     m, k, n = shape
-    if k % 8 or n % 4:
+    if (k % 8 and not any_k) or n % 4:
         raise ValueError("packed ROI tile requires K divisible by 8 and N divisible by 4")
     source = fixture_source
     for declaration in ("int8_t w0", "int32_t mult0", "int32_t shift0"):
@@ -167,10 +178,14 @@ def make_packed_source(fixture_source: str, shape) -> str:
     if source.count(call) != 1:
         raise ValueError("could not locate the one matched ROI call")
     source = source.replace(call, (
-        "#if PACKED_ROWS > 0\n"
+        "#if defined(PROJECT_SA)\n"
+        f"project::linear_sa(x0,sa_packed.data(),bias0,params.data(),output0,{m},{k},{n});\n"
+        "#elif PACKED_ROWS > 0\n"
         f"project::linear_packed<PACKED_ROWS>(x0,packed.data(),bias0,params.data(),output0,{m},{k},{n});\n"
         f"#else\n{call}\n#endif"
     ))
+    source = source.replace('#include "linear_kernel.h"\n',
+                            '#include "linear_kernel.h"\n#ifdef PROJECT_SA\n#include "systolic_kernel.h"\n#endif\n', 1)
     return "#include <array>\n" + source.replace(
         'extern "C" int main(){',
         f"constexpr int TileK={k}, TileN={n};\n" + PACKING_PROLOGUE + 'extern "C" int main(){',
@@ -272,6 +287,7 @@ def build_tile(tile_dir: Path, tile_name: str, compiler: Path):
     )
     for fn in ("qmac8.h", "requant8.h"):
         shutil.copyfile(spike_dir / fn, packed_dir / "qmac8-requant-spike" / fn)
+    shutil.copyfile(REPO / "experiments/tflm-linear/systolic_kernel.h", packed_dir / "tflm-linear/systolic_kernel.h")
 
     packed_variants = {
         "X2-packed-control": ["-DPACKED_ROWS=0"],
@@ -316,6 +332,11 @@ def build_tile(tile_dir: Path, tile_name: str, compiler: Path):
         "XP4-mk": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
                    "-DPROJECT_PACKED_SW_EPILOGUE", "-DPROJECT_PACKED_INTERLEAVE=768",
                    "-DPROJECT_PACKED_ASM_R4", "-march=rv64imc_zicsr_zbkb"],
+        # Core-coupled 8x8 systolic unit (prepare.py --systolic --zbkb); other
+        # cores trap on the first sa.mac.
+        "XS8": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-march=rv64imc_zicsr_zbkb"],
+        # Same, with the activation block written once into the unit's buffer.
+        "XS8-ab": ["-DPACKED_ROWS=4", "-DPROJECT_SA", "-DPROJECT_SA_ABUF=256", "-march=rv64imc_zicsr_zbkb"],
         # Interleaving alone (C MAC loop), to separate the two effects.
         "XP4-il": ["-DPACKED_ROWS=4", "-DPROJECT_PACKED_LEAN_EPILOGUE", "-DPROJECT_PACKED_UNROLL",
                    "-DPROJECT_PACKED_SW_EPILOGUE", "-DPROJECT_PACKED_INTERLEAVE=768", "-march=rv64im_zicsr_zbkb"],
@@ -335,7 +356,7 @@ def build_tile(tile_dir: Path, tile_name: str, compiler: Path):
         subprocess.run(objcopy_cmd, cwd=packed_dir, check=True)
         raw = (packed_dir / bin_rel).read_bytes()
         write_mem(raw, packed_dir / mem_rel)
-        if variant.startswith("XP"):
+        if variant.startswith(("XP", "XS")):
             shutil.copyfile(packed_dir / mem_rel, tile_dir / mem_rel)
         packed_results[variant] = {
             "flags": flags,

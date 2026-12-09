@@ -112,9 +112,19 @@ for full quantitative rationale:
 - [ ] **P10 — Weight-traffic tiling at slow memory**: at +3 the 12 KiB of
   weights are re-streamed once per 4-row block. Keep a larger activation
   tile resident in the load cache so weights stream fewer times.
-- [ ] **P11 — More MACs per instruction**: at +0 the core retires an
+- [x] **P11 — More MACs per instruction**: at +0 the core retires an
   instruction on 92.7% of cycles, and 55% of instructions are `qmac8`.
-  Further gains need a wider or fused-load MAC, or the systolic array.
+  Done on 2026-12-09 with a core-coupled 8×8 systolic unit (`prepare.py
+  --systolic`, Xsa custom instructions, 256×64 activation buffer with a
+  hardware transposer). Large `XS8-ab` on the full configuration: 18,293
+  (+0) and 32,470 (+3), 2.67× and 1.76× over `XP4-mk`. See
+  [systolic.md](../hardware/eda/systolic.md).
+- [ ] **P17 — Systolic weight buffer and sequencer**: at +3 `XS8-ab` is
+  bound by weights re-streamed per 8-row block. Add a weight tile buffer and
+  an `sa.run` instruction that steps `K` from both buffers.
+- [ ] **P18 — Fused requant in `sa.rd`**: the epilogue is about 40% of
+  `XS8-ab` instructions; a per-column requant stage removes 64 `requant8`
+  per tile.
 - [x] **P3 — 128-byte AHB Weight Stream Buffer (Rubric §7 ★★★)**: prefetch
   sequential 64-byte packed weight lines during `qmac8` execution to hide
   `LSUStallM` without paying the `0.611 mm²/way` byte-write SRAM cost.

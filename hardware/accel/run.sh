@@ -26,6 +26,9 @@ lint() {
       -GROWS="$ROWS" -GCOLS="$COLS" $rtl
     echo "lint $(name "$a"): clean"
   done
+  verilator --lint-only -Wall --top-module sa_unit $here/rtl/delay_line.sv $here/rtl/systolic_pe.sv \
+    $here/rtl/systolic_array.sv $here/rtl/sa_unit.sv
+  echo "lint sa_unit: clean"
 }
 
 sim() {

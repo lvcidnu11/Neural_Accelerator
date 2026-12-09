@@ -5,7 +5,7 @@ from CV-Wally and is meant to replace the compute core of the broadcast
 8×8 `tpu_tile` engine on `cvw-tpu-experiment`. That engine keeps the same
 `xtpu` descriptor ABI as `experiments/tpu-spike/tile.h`.
 
-## Status (2026-12-08)
+## Status (2026-12-09)
 
 | Item | State |
 |---|---|
@@ -16,7 +16,8 @@ from CV-Wally and is meant to replace the compute core of the broadcast
 | Mutation check (PE ignores `first`) | caught by the bench, 12,800 mismatches |
 | Yosys proxy at 8×8 | see [matched comparison](#matched-8x8-comparison) |
 | SAED32 DC synthesis at 8×8 | see [matched comparison](#matched-8x8-comparison) |
-| Tile controller, CVW integration | not started |
+| `rtl/sa_unit.sv`: core-coupled 8×8 unit (Xsa custom instructions, 256×64 activation buffer with hardware transpose), staged into CV-Wally by `hardware/eda/prepare.py --systolic` | done (2026-12-09), see [systolic.md](../eda/systolic.md) |
+| Weight buffer, autonomous sequencer | not started |
 
 ```sh
 sh hardware/accel/run.sh all              # lint + Verilator + Icarus, both architectures
@@ -145,7 +146,12 @@ as an add-on to the array.
 1. ~~**Characterize the array alone.**~~ Done on 2026-12-08; see the matched
    comparison above. Still open: golden vectors from the `tile.h` reference,
    so the RTL is checked against the same oracle as Spike.
-2. **Scratchpad and tile controller on the X2 memory system.** Use
+2. ~~**Scratchpad and tile controller on the X2 memory system.**~~ Done on
+   2026-12-09 as a core-coupled unit rather than a descriptor engine:
+   CPU-issued K steps, an SRAM activation buffer filled through a hardware
+   transposer, and overlapped readout. See
+   [systolic.md](../eda/systolic.md). The original plan follows.
+   **Scratchpad and tile controller on the X2 memory system.** Use
    word-wide `SRAM1RW64x128` banks, the same cheap macro as the I-cache, not
    the byte-write macros that make the D-cache cost 0.611 mm² per way.
    Size them for streamed K chunks with double buffering rather than the

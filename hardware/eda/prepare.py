@@ -164,6 +164,96 @@ def apply_requant_pipe(output: Path):
     )
 
 
+ACCEL_RTL = HERE.parent / "accel/rtl"
+SYSTOLIC_FILES = ("delay_line.sv", "systolic_pe.sv", "systolic_array.sv", "sa_unit.sv")
+
+
+def apply_systolic(output: Path, abuf_depth: int = 256):
+    """Stage the core-coupled 8x8 systolic unit (Xsa: sa.mac, sa.fin, sa.rd)."""
+    for name in SYSTOLIC_FILES:
+        shutil.copyfile(ACCEL_RTL / name, output / "src/ieu" / name)
+
+    ctrl = output / "src/ieu/controller.sv"
+    replace_once(
+        ctrl,
+        "  output logic [1:0]  ForwardCE,\n",
+        "  output logic [1:0]  ForwardCE,\n"
+        "  output logic        SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM,\n"
+        "  input  logic        SaPendingE, SaAbufBusyE,\n",
+    )
+    replace_once(
+        ctrl,
+        "  flopenrc #(1) requantregE(clk, reset, FlushE, ~StallE, RequantD, RequantActiveE);\n",
+        "  flopenrc #(1) requantregE(clk, reset, FlushE, ~StallE, RequantD, RequantActiveE);\n"
+        "  // Project Xsa: custom-0 funct7 0x22 sa.mac, 0x23 sa.fin, 0x24 sa.ldx, 0x25 sa.macb,\n"
+        "  // 0x26 sa.rstx; custom-1 I-type sa.rd.\n"
+        "  logic SaMacD, SaFinD, SaRdD, SaLdxD, SaMacbD, SaRstxD, SaRdStallD, SaMacbStallD;\n"
+        "  logic SaMacE, SaFinE, SaLdxE, SaMacbE, SaRstxE;\n"
+        "  assign SaMacD  = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4400000b);\n"
+        "  assign SaFinD  = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4600000b);\n"
+        "  assign SaLdxD  = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4800000b);\n"
+        "  assign SaMacbD = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4a00000b);\n"
+        "  assign SaRstxD = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfe00707f) == 32'h4c00000b);\n"
+        "  assign SaRdD   = P.XQMAC_SUPPORTED && P.XLEN == 64 && ((InstrD & 32'hfc00707f) == 32'h0000002b);\n"
+        "  flopenrc #(6) saregE(clk, reset, FlushE, ~StallE, {SaMacD, SaFinD, SaRdD, SaLdxD, SaMacbD, SaRstxD},\n"
+        "                       {SaMacE, SaFinE, SaRdE, SaLdxE, SaMacbE, SaRstxE});\n"
+        "  flopenrc #(5) saregM(clk, reset, FlushM, ~StallM, {SaMacE, SaFinE, SaLdxE, SaMacbE, SaRstxE},\n"
+        "                       {SaMacM, SaFinM, SaLdxM, SaMacbM, SaRstxM});\n",
+    )
+    replace_once(
+        ctrl,
+        "      7'b0001011: if (QMacD | RequantD)\n"
+        "                      ControlsD = `CTRLW'b1_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;\n",
+        "      7'b0001011: if (QMacD | RequantD)\n"
+        "                      ControlsD = `CTRLW'b1_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;\n"
+        "                  else if (SaMacD | SaFinD | SaLdxD | SaMacbD | SaRstxD)\n"
+        "                      ControlsD = `CTRLW'b0_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;\n"
+        "      7'b0101011: if (SaRdD)\n"
+        "                      ControlsD = `CTRLW'b1_000_00_00_000_0_0_0_0_0_0_0_0_0_00_0_0;\n",
+    )
+    replace_once(
+        ctrl,
+        "  assign StructuralStallD = LoadStallD",
+        "  // sa.rd waits in Decode until every older sa.fin has reached the array's last PE.\n"
+        "  assign SaRdStallD = SaRdD & (SaPendingE | SaFinE | SaFinM);\n"
+        "  // sa.macb waits until every older sa.ldx has been written into the activation buffer.\n"
+        "  assign SaMacbStallD = SaMacbD & (SaAbufBusyE | SaLdxE | SaLdxM);\n"
+        "  assign StructuralStallD = SaRdStallD | SaMacbStallD | LoadStallD",
+    )
+
+    dp = output / "src/ieu/datapath.sv"
+    replace_once(
+        dp,
+        "  input  logic [1:0]        ForwardCE,\n",
+        "  input  logic [1:0]        ForwardCE,\n"
+        "  input  logic              SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM,\n"
+        "  output logic              SaPendingE, SaAbufBusyE,\n",
+    )
+    replace_once(
+        dp,
+        "  mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, BaseResultE);\n",
+        "  logic [P.XLEN-1:0] BaseALUResultE, SaResultE;\n"
+        "  mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, BaseALUResultE);\n"
+        "  // Xsa instructions act as they leave M unflushed; operands are rs1 (SrcAM) and rs2 (WriteDataM).\n"
+        "  logic SaCommitM;\n"
+        "  assign SaCommitM = ~StallM & ~FlushW;\n"
+        "  sa_unit #(.ROWS(8), .COLS(8), .ABUF_DEPTH(`SA_ABUF_DEPTH), .USE_SRAM(P.USE_SRAM)) saunit(.clk, .reset,\n"
+        "    .mac_commit(SaMacM & SaCommitM), .macb_commit(SaMacbM & SaCommitM), .fin_commit(SaFinM & SaCommitM),\n"
+        "    .ldx_commit(SaLdxM & SaCommitM), .rstx_commit(SaRstxM & SaCommitM), .macb_m(SaMacbM),\n"
+        "    .a_m(SrcAM), .b_m(WriteDataM), .rd_idx_e(ImmExtE[5:0]), .rd_bias_e(ForwardedSrcAE[31:0]),\n"
+        "    .rd_result_e(SaResultE), .pending(SaPendingE), .abuf_busy(SaAbufBusyE));\n"
+        "  assign BaseResultE = SaRdE ? SaResultE : BaseALUResultE;\n",
+    )
+
+    ieu = output / "src/ieu/ieu.sv"
+    replace_once(ieu, "  logic [1:0] ForwardCE;\n",
+                 "  logic [1:0] ForwardCE;\n  logic SaMacM, SaFinM, SaRdE, SaLdxM, SaMacbM, SaRstxM, SaPendingE, SaAbufBusyE;\n")
+    sigs = ".SaMacM, .SaFinM, .SaRdE, .SaLdxM, .SaMacbM, .SaRstxM, .SaPendingE, .SaAbufBusyE"
+    replace_once(ieu, ".ForwardCE, .PCSrcE,", f".ForwardCE, {sigs}, .PCSrcE,")
+    replace_once(ieu, ".ForwardCE, .ImmSrcD,", f".ForwardCE, {sigs}, .ImmSrcD,")
+    dp.write_text(f"`ifndef SA_ABUF_DEPTH\n`define SA_ABUF_DEPTH {abuf_depth}\n`endif\n" + dp.read_text())
+
+
 LSU_PASSTHROUGH = """      logic [1:0] BusRW;                    // Non-DTIM memory access, ignore cacheableM
       logic [P.XLEN-1:0] FetchBuffer;
       assign BusRW = ~SelDTIM ? LSURWM : 0;
@@ -356,6 +446,8 @@ def main():
                         help="enable CV-Wally's Zbkb bit-manipulation unit (packh/packw for the P8 epilogue)")
     parser.add_argument("--idiv-bits", type=int, choices=(1, 2, 4), default=4,
                         help="integer divider bits per cycle in config.vh (P1 timing relief; default: 4)")
+    parser.add_argument("--systolic", action="store_true",
+                        help="add the core-coupled 8x8 output-stationary systolic unit (Xsa: sa.mac/sa.fin/sa.rd)")
     parser.add_argument("--bpred-bits", type=int, choices=(0, 4, 5, 6, 8, 10), default=0,
                         help="enable CV-Wally 2-bit BHT + BTB with 2^N entries (P12; default: 0, off)")
     args = parser.parse_args()
@@ -385,7 +477,7 @@ def main():
         packed_dir = workloads_dir / "packed"
         if packed_dir.is_dir() and "packed_results" in evidence:
             for variant, meta in evidence["packed_results"].items():
-                if variant.startswith("XP"):
+                if variant.startswith(("XP", "XS")):
                     pbin = packed_dir / f"{variant}.bin"
                     if pbin.exists():
                         if digest(pbin) != meta["image_sha256"]:
@@ -502,6 +594,16 @@ def main():
             "src/ieu/datapath.sv: mux RequantResultM into IFResultWReg when RequantActiveM",
         ])
 
+    if args.systolic:
+        apply_systolic(output)
+        source_changes.extend([
+            "src/ieu/{delay_line,systolic_pe,systolic_array,sa_unit}.sv: 8x8 output-stationary systolic unit",
+            "src/ieu/controller.sv: decode sa.mac/sa.fin/sa.ldx/sa.macb/sa.rstx/sa.rd, pipe them to M, "
+            "stall sa.rd while a tile drains and sa.macb while the activation buffer is written",
+            "src/ieu/datapath.sv: commit sa.mac/sa.fin from M (SrcAM, WriteDataM); mux sa.rd into the E result",
+            "src/ieu/ieu.sv: wire the Xsa control signals between controller and datapath",
+        ])
+
     prefetch = None
     load_cache = None
     if (args.load_cache_sets or args.write_buffer or args.sb_reg_issue) and not args.stream_prefetch:
@@ -542,7 +644,8 @@ def main():
     lc_macros = {0: 0, 16: 8, 32: 4, 64: 4}
     if args.load_cache_sets not in lc_macros:
         parser.error("SAED32 macro mapping exists for --load-cache-sets 16, 32, and 64 only")
-    (output / "extra_sram_macros").write_text(f"{lc_macros[args.load_cache_sets]}\n")
+    sa_macros = 2 if args.systolic else 0  # activation buffer: two SRAM1RW{256,512}x32
+    (output / "extra_sram_macros").write_text(f"{lc_macros[args.load_cache_sets] + sa_macros}\n")
 
     sources = sorted((output / "src").rglob("*.sv"))
     sources.remove(output / "src/cvw.sv")
@@ -563,6 +666,8 @@ def main():
         "dcache_ways": args.dcache_ways,
         "idiv_bits": args.idiv_bits,
         "bpred_bits": args.bpred_bits,
+        "systolic": {"rows": 8, "cols": 8, "dataflow": "output stationary", "abuf_depth": 256,
+                     "abuf_macros": "2 x SRAM1RW256x32"} if args.systolic else None,
         "built_from_source": args.workloads is None,
         "config_changes": config_changes,
         "source_changes": source_changes,

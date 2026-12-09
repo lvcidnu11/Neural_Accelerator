@@ -219,3 +219,13 @@ logits), and SAED32 synthesis on `ws26` (`p14-full`, `p14-bp8-full`,
 `p14-ref`). Results are in `results/p12-p14-2026-12-08/summary.json`,
 `results/packed-inference-2026-12-08/xp4-mk.json`, and
 `hardware/eda/p12-p14-refinements.md`.
+
+2026-12-09, Claude Code (Claude Opus 5.5). Prompt: "start working on the
+actual systolic array/vector implementation on the rtl-systolic-array
+branch". Claude designed and integrated the Xsa unit
+(`hardware/accel/rtl/sa_unit.sv`, `prepare.py --systolic`). It also wrote
+the kernels (`experiments/tflm-linear/systolic_kernel.h`, `XS8` and
+`XS8-ab` in `build_workloads.py`), the tests (`test_systolic_shapes.py`,
+`xsa_directed.cc`, plus four RTL mutants) and the SAED32 synthesis runs
+on `ws26`, including the no-bias and 12.1 ns timing checks. Results are
+in `hardware/eda/systolic.md` and `results/systolic-2026-12-09/summary.json`.

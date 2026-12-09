@@ -140,3 +140,95 @@ The overlay experiments use the checked-in frozen kernel from commit `a2bee01`.
 The validated environment and clean-clone limitation above
 apply. B0 retains a separate GELU LUT and is not an upstream TFLM builtin graph.
 See [checkpoint.md](checkpoint.md) for the five definitions and expected counts.
+
+## Final stage: CV-Wally RTL, SAED32 synthesis, and `Xsa v0.3` + `--model-opt`
+
+### Tool versions and pinned RTL revision
+
+| Component | Validated version / revision |
+|---|---|
+| Host simulator | Verilator `5.050` (macOS arm64; `/opt/homebrew/bin/verilator`) |
+| Workstation RTL simulator | Synopsys VCS `T-2022.06` (`ws26`) |
+| Workstation synthesis | Synopsys Design Compiler `X-2025.06` (`ws26`, SAED32 RVT/SRAM TT 1.05 V, 25 °C, `2.0 ns` constraint) |
+| Bare-metal RISC-V compiler | Pinned xPack GCC `15.2.0-1` (`-march=rv64imc` / `rv64imc_zbkb`) |
+| ISA simulator | Spike `1.1.1-dev` (`55b4658dbf574ba0b714083ec436ce2cb5be1998`) |
+| Upstream CV-Wally base | `2f82f001139358be7646e910ff6fa2a140bed620` |
+| CV-Wally `qmac8`/`requant8` patch | [cvw-qmac-integration.patch](../hardware/eda/cvw-qmac-integration.patch) (SHA-256 `a16d377e978ff5efaf84921bc835af3b442122debd2246fe07ae26c248076b19`) |
+
+### 1. Recreate the pinned CV-Wally checkout
+
+```sh
+git clone https://github.com/openhwgroup/cvw hardware/cvw
+git -C hardware/cvw checkout 2f82f001139358be7646e910ff6fa2a140bed620
+git -C hardware/cvw am ../eda/cvw-qmac-integration.patch
+```
+
+### 2. Build deterministic RTL workloads and stage key CV-Wally cores
+
+```sh
+# Deterministic small (2x192x8) and large (16x192x64) FC tile binaries (seed=6455)
+python3 hardware/eda/build_workloads.py hardware/build/workloads
+
+# Adopted 2-cycle requant8 compact reference (0.6485 mm^2, 13.66 ns)
+python3 hardware/eda/prepare.py hardware/build/ref-2cycle --requant-2cycle
+
+# Best CPU-only configuration: P14-full (0.8453 mm^2, 12.09 ns; XP4-mk = 47,671 / 54,203 cyc)
+python3 hardware/eda/prepare.py hardware/build/p14-full \
+  --requant-pipe --stream-prefetch --load-cache-sets 16 --write-buffer \
+  --zbkb --idiv-bits 1 --sb-reg-issue
+
+# Highest Tput/mm^2 core: q-ref (Xsa v0.3 + I-cache + Zbkb + idiv=1; 0.8662 mm^2, 12.00 ns; XS8-q = 18,814 / 31,087 cyc)
+python3 hardware/eda/prepare.py hardware/build/q-ref \
+  --requant-2cycle --zbkb --idiv-bits 1 --systolic
+
+# Fastest latency core: q-full (Xsa v0.3 + full mem; 1.0682 mm^2, 14.87 ns; XS8-q = 12,417 / 26,011 cyc)
+python3 hardware/eda/prepare.py hardware/build/q-full \
+  --requant-pipe --stream-prefetch --load-cache-sets 16 --write-buffer \
+  --zbkb --idiv-bits 1 --sb-reg-issue --systolic
+
+# Run Verilator RTL simulation on any staged bundle
+sh hardware/build/q-ref/run.sh verilator icache
+```
+
+### 3. Run RTL unit, coherence, and directed verification suites
+
+```sh
+python3 hardware/eda/test_requant_round_bit.py        # 189,248 differential vectors + backpressure/kill
+python3 hardware/eda/test_requant_pipeline.py         # Forwarding, traps, squash (2-cycle & E->M pipe)
+python3 hardware/eda/test_stream_prefetch.py          # Random AHB coherence (REG_ISSUE=0 and 1)
+python3 hardware/eda/test_write_buffer.py             # Write-buffer forwarding/coalescing + mutants
+python3 hardware/eda/gen_microkernel.py --check       # R=4, R=2, and FC1+GELU LUT microkernel sync
+python3 hardware/eda/test_systolic_shapes.py          # 98/98 edge shapes + directed cases + mutants
+```
+
+### 4. Workstation VCS and SAED32 Design Compiler synthesis (`ws26`, `tcsh`)
+
+Stage a bundle onto `ws26` and run inside the bundle directory:
+
+```csh
+source /usr/cadtool/user_setup/08-vcs.csh
+sh run.sh vcs icache
+source /usr/cadtool/user_setup/08-synthesis.csh
+env LD_PRELOAD=/lib64/libk5crypto.so.3 sh run.sh elaborate icache
+env LD_PRELOAD=/lib64/libk5crypto.so.3 sh run.sh dc icache
+```
+
+### 5. Full 12-block DeiT-Tiny Spike profiles (`XP4-mk`, `--model-opt`, and `Xsa v0.3`)
+
+```sh
+# CPU XP4-mk alone (422,319,950 retired) and with --model-opt (357,464,126 retired; 12,017 divides)
+python3 experiments/deit-full-int8/profile_spike.py --inline-linear --packed-mk --build-dir build/xp4-mk
+python3 experiments/deit-full-int8/profile_spike.py --inline-linear --packed-mk --model-opt --build-dir build/xp4-mk-opt
+
+# Build standalone Spike Xsa v0.3 plugin & repack weights into [N/8][K][8]
+python3 hardware/accel/build_spike_xsa.py
+python3 experiments/deit-full-int8/repack_systolic.py
+
+# Xsa v0.3 alone (212,060,759 retired) and Xsa v0.3 + --model-opt (154,464,299 retired; 59.01x vs B0)
+python3 experiments/deit-full-int8/profile_spike.py --inline-linear --systolic --build-dir build/xsa
+python3 experiments/deit-full-int8/profile_spike.py --inline-linear --systolic --model-opt --build-dir build/xsa-opt
+```
+
+Every full-model run asserts `failure_stage == 0`, all 14 stage hashes, and
+exact equality on all 1,000 final logits (`top1 = 38`). Saved JSON manifests
+and report SHA-256 digests are indexed in [results/README.md](../results/README.md).

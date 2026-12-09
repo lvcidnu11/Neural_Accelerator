@@ -271,3 +271,14 @@ B0, `8.12` MAC/inst) passed all 14 stage hashes and 1,000 exact logits in
 Spike. Results are recorded in `results/xsa-deit-2026-12-09/summary.json` and
 `hardware/eda/systolic.md`. Spike full-model numbers are functional instruction
 counts, not cycle-accurate RTL measurements.
+
+2026-12-09, Antigravity (Gemini 4 Neon). Prompt: "那准备整理一下收尾吧".
+Antigravity audited the committed `results/*/summary.json` manifests and
+updated the submission documentation (`README.md`, `docs/reproduction.md`,
+`results/README.md`, `docs/requirements.md`, `docs/submission.md`, and
+`docs/implementation-todo.md`) to summarize the full Phase 1 (Spike) and
+Phase 2 (CV-Wally RTL, SAED32 synthesis, `Xsa v0.3`, and `--model-opt`)
+progression, tool versions, pinned patch hashes, and deliverable checklist,
+verified with `scripts/summarize_spike_results.py --check` and `git diff --check`,
+and fast-forwarded local `main` to `rtl-systolic-array`. No new simulations or
+synthesis runs were performed in this documentation wrap-up commit.

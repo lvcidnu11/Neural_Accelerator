@@ -216,16 +216,20 @@ for full quantitative rationale:
 
 ## 5. Package the submission
 
-- [ ] Update the root `README.md` and `docs/reproduction.md` with the selected
-  RTL build commands, tool versions, pinned RTL revision, and results manifest.
+- [x] Update the root `README.md`, `docs/reproduction.md`, `results/README.md`,
+  `docs/requirements.md`, and `docs/submission.md` with the selected RTL build
+  commands, tool versions, pinned CV-Wally revision/patch SHA-256, and full
+  results manifest (Phase 1 Spike + Phase 2 CV-Wally RTL / SAED32 / `Xsa v0.3`
+  + `--model-opt`), verified with `summarize_spike_results.py --check`.
 - [ ] Assemble the final presentation and 6–8 page paper. Show the baseline,
-  software packing, ISA, cache, and two-cycle `requant8` ablations with their
-  measurement scope. Use retired instructions for full-model Spike, measured
-  cycles and CPI for RTL tiles, and pre-layout estimates for mapped clock and
-  area.
-- [ ] Check the submission against the rubric. Include bare-metal workload
-  source, model or conversion scripts, Spike implementation, RTL, verification,
-  reproducible benchmarks, measurements, design-space analysis, presentation,
-  report, and AI disclosure.
+  software packing, ISA, cache/memory hierarchy, microkernel, timing/pipelining,
+  `Xsa v0.3`, and `--model-opt` ablations with their measurement scope. Use
+  retired instructions for full-model Spike, measured cycles and CPI for RTL
+  tiles, and pre-layout estimates for mapped clock and area.
+- [x] Check the code repository against the rubric ([docs/requirements.md](requirements.md)):
+  bare-metal workload source, model conversion/repack scripts, Spike ISA models,
+  CV-Wally RTL & extensions, verification tests, reproducible benchmark scripts,
+  saved measurements, design-space analysis, and `AI_USAGE.md` disclosure are
+  in place and verified; only external presentation and report remain.
 
 [Course deliverables and rubric](../rv64imc_quantized_nn_term_project.md#8-final-deliverables) · [AI disclosure](../AI_USAGE.md)

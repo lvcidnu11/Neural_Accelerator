@@ -1,14 +1,52 @@
 # RV64IMC W8A8 DeiT-Tiny Acceleration
 
-Complete bare-metal quantized DeiT-Tiny inference on RV64IMC, with qmac8,
-requant8 and an optional TPU-inspired tile command implemented in **Spike**.
-This main-branch results update covers ISA/software measurements only.
+Complete bare-metal quantized **DeiT-Tiny** (`12` Transformer blocks, `5.7M` parameters,
+`1.254 GMAC`) inference on RV64IMC — progressing from scalar software and Spike ISA
+exploration (`qmac8`, `requant8`, functional DMA tile offload) through full
+**CV-Wally RTL integration**, **memory-hierarchy & pipeline co-design**, a
+**core-coupled 8×8 systolic unit with fused requantization (`Xsa v0.3`)**,
+**bit-exact non-linear software optimization (`--model-opt`)**, and
+**SAED32 32 nm RVT/SRAM synthesis** (Synopsys Design Compiler X-2025.06).
 
-## Primary result: complete-model instruction counts
+> **Measurement scope discipline:** Spike numbers are functional **CPU retired
+> instruction counts** over full 12-block DeiT-Tiny; CV-Wally numbers are
+> **cycle-accurate RTL simulations** (Verilator 5.050 / Synopsys VCS T-2022.06)
+> on DeiT-shaped FC tiles; clock period (`Fmax`) and silicon area (`mm²`) are
+> **pre-layout SAED32 RVT/SRAM TT wire-load estimates**. The three scopes are
+> never conflated.
 
-**The baseline is 9.116 billion retired instructions. The final TPU path is
-0.214 billion.** All five stages run the same 12-block model, quantization and
-synthetic input, and pass 14 stage hashes and all 1,000 final integer logits.
+## 1. Headline Results
+
+### 1A. CV-Wally RTL & SAED32 Synthesis Progression (`16 × 192 × 64` FC Tile, `196,608` MACs)
+
+All RTL runs execute the same bare-metal workload against an exact integer reference
+on a 64 KiB external AHB memory at `+0` and `+3` wait states (`16 KiB` 4-way I-cache,
+no byte-write D-cache). See [results/README.md](results/README.md) for all 15
+committed RTL/EDA manifests.
+
+| Configuration (Core + Kernel) | Cycles (+0 / +3) | Retired | CPI (+0) | SAED32 Area (mm²) | Est. Period (ns) | Est. Time +0 (ms) | Speedup vs B1 (+0) | Tput/mm² vs B1 (+0) | Evidence |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `B1` scalar RV64IMC (`icache` baseline) | 1,867,122 / — | 1,204,147 | 1.55 | 0.6323 | 13.865 | 25.888 | 1.00× | 1.00× | [cache-saed32](results/cache-saed32-2026-12-08/summary.json) |
+| `X1` `qmac8` (2-cycle ref) | 253,084 / 360,466 | 125,471 | 2.02 | 0.6485 | 13.663 | 3.458 | 7.49× | 7.30× | [requant-2cycle](results/requant-2cycle-2026-12-08/summary.json) |
+| `X2` `qmac8` + `requant8` (2-cycle ref) | 227,002 / 334,009 | 114,209 | 1.99 | 0.6485 | 13.663 | 3.101 | 8.35× | 8.14× | [requant-2cycle](results/requant-2cycle-2026-12-08/summary.json) |
+| `XP4-tuned` packed 4-row (2-cycle ref) | 91,946 / 140,480 | 49,960 | 1.84 | 0.6485 | 13.663 | 1.256 | 20.61× | 20.09× | [requant-2cycle](results/requant-2cycle-2026-12-08/summary.json) |
+| `XP4-mk` on `P14-full` (SB + 2 KiB LC + WB + Zbkb + P1/P7/P14) | 47,671 / 54,203 | 44,753 | **1.06** | 0.8453 | 12.091 | 0.576 | 44.92× | 33.60× | [p12-p14](results/p12-p14-2026-12-08/summary.json) |
+| **`XS8-q` (`Xsa v0.3`) on `q-ref`** (I-cache + Zbkb + `idiv=1`) | **18,814 / 31,087** | **9,582** | 1.96 | **0.8662** | **12.002** | **0.226** | **114.65×** | **83.69×** | [systolic](results/systolic-2026-12-09/summary.json) |
+| **`XS8-q` (`Xsa v0.3`) on `q-full`** (full mem + `Xsa v0.3`) | **12,417 / 26,011** | **9,582** | 1.30 | 1.0682 | 14.871 | **0.185** | **140.20×** | 82.99× | [systolic](results/systolic-2026-12-09/summary.json) |
+
+- **Design-space progression:** Every architectural addition addressed the measured bottleneck of the preceding step:
+  1. `qmac8` + `requant8` cut scalar compute `8.2×` in cycles; splitting `requant8` into two cycles (`--requant-2cycle`) and later E→M pipelining (`--requant-pipe`) removed `requant8` from the critical path.
+  2. Four-row packed weights (`XP4-tuned`) + 6-stream LSU prefetch buffer (`--stream-prefetch`) + 2 KiB word-wide write-around load cache (`--load-cache-sets`) + 4-entry coalescing write buffer (`--write-buffer`) + Zbkb packing (`--zbkb`) + hand-scheduled R=4/R=2 assembly microkernels (`gen_microkernel.py`) + `IDIV_BITSPERCYCLE=1` + registered prefetch candidate (`--sb-reg-issue`) drove scalar/packed `XP4-mk` to **`0.939` IPC (`47,671` cycles, `12.09 ns`, `0.845 mm²`)**.
+  3. Because the CPU was then compute-bound (`92.7%` issue efficiency), **P11 + P18 (`Xsa v0.3`)** integrated a core-coupled 8×8 output-stationary systolic array with a 256×64 activation buffer/transposer and background fused requantizer (`sa_unit.sv`), achieving **`12,417` cycles (`15.83` MAC/cycle)** on `q-full` and **`3.02×` higher throughput/mm² than `P14-full XP4-mk`** on `q-ref` (`0.866 mm² @ 12.002 ns`, **`83.69×`** Tput/mm² over `B1`).
+
+### 1B. Complete 12-Block DeiT-Tiny Instruction Counts (Spike)
+
+**The scalar baseline is 9.116 billion retired instructions; the final `Xsa v0.3` +
+`--model-opt` path is 0.154 billion (`59.01×`).** Every configuration runs the same
+12-block model, quantization, and synthetic input, and passes all **14 stage hashes**
+and all **1,000 exact final integer logits** (`top1 = 38`).
+
+Original five-stage ISA checkpoint table (verified by `scripts/summarize_spike_results.py --check`):
 
 <!-- SPIKE_RESULTS_START -->
 
@@ -22,55 +60,65 @@ synthetic input, and pass 14 stage hashes and all 1,000 final integer logits.
 
 <!-- SPIKE_RESULTS_END -->
 
+Follow-up end-to-end configurations (packed microkernel, bit-exact non-linear software optimization `--model-opt`, and core-coupled `Xsa v0.3` Spike model matching `sa_unit.sv`):
+
+| Configuration | CPU retired instructions | Useful MAC / CPU inst | Count ratio vs B0 | `div`/`rem` | `requant8` | Evidence |
+|---|---:|---:|---:|---:|---:|---|
+| `XP2` packed CPU prototype | 491,691,242 | 2.5497 | 18.54x | — | 5,970,392 | [xp.json](results/packed-inference-2026-11-26/xp.json) |
+| `XP4-mk` (P9+P13+Zbkb CPU microkernel) | 422,319,950 | 2.9686 | 21.58x | 3,288,324 | 5,970,392 | [xp4-mk.json](results/packed-inference-2026-12-08/xp4-mk.json) |
+| `XP4-mk` + `--model-opt` (non-linear + FC1 LUT) | 357,464,126 | 3.5072 | 25.50x | **12,017** | 5,970,392 | [sw-layernorm-opt](results/sw-layernorm-opt-2026-12-09/summary.json) |
+| `TPU` + `--model-opt` (functional DMA model) | 158,258,477 | 7.9217 | 57.60x | **12,017** | 5,970,392 | [sw-layernorm-opt](results/sw-layernorm-opt-2026-12-09/summary.json) |
+| **`Xsa v0.3` alone (`--systolic`)** | **212,060,759** | **5.9119** | **42.99x** | 3,288,324 | **0** | [xsa-deit](results/xsa-deit-2026-12-09/summary.json) |
+| **`Xsa v0.3` + `--model-opt`** | **154,464,299** | **8.1163** | **59.01x** | **12,017** | **0** | [xsa-deit](results/xsa-deit-2026-12-09/summary.json) |
+
+- **Software/Hardware synergy:** `--model-opt` eliminates **99.63%** of integer divides (`3,288,324 → 12,017`, `273.6×`), cutting divide cycles on the `12.002 ns` (`IDIV_BITSPERCYCLE = 1`) core from `~210.5M` to `~0.77M`, and trims `Xsa v0.3` retired instructions by `27.16%` (`212.06M → 154.46M`) — beating even the earlier functional DMA TPU (`158.26M`) because P18 background requantization removes all `5.97M` CPU `requant8` instructions.
+
 The model has **1,253,683,200 useful mathematical MACs**. MAC/instruction is
-useful model MACs divided by **CPU retired instructions**; for TPU the numerator
-includes offloaded work. The 42.53x B0/TPU count ratio is an ISA-level result,
-not a measured cycle or wall-clock speedup. Dataset accuracy is not established.
+useful model MACs divided by **CPU retired instructions**; for TPU and `Xsa` the
+numerator includes offloaded/systolic work. Spike count ratios are ISA-level
+results, not measured cycle or wall-clock speedups. Dataset accuracy is not
+established.
 
-B0 is the unblocked scalar baseline with separate GELU LUT and software requant.
-B1 combines B=4 blocking, FC/GELU fusion and Linear inline. X1 adds qmac8;
-X2 adds requant8. The final TPU row includes tile offload, CPU parameter reuse
-and inline. All use the same INT8 GELU boundary; B0 is not a non-LUT baseline.
-
-**Read the [complete Spike results overview](docs/spike-results.md)** for
-MAC/instruction, software ablations, FC1-only experiments, memory traffic,
-source hashes and measurement boundaries. The data are also available as
-[JSON](results/spike-summary.json).
-
-The older **862-million qmac / 262-million TPU** numbers are pre-inline/hoist
-software variants. The **239-million FC1** number covers one operator. They
-are supporting experiments and do not replace the 9.116-billion full-model B0.
+**Read the [complete Spike results overview](docs/spike-results.md)** for the
+original five-stage study, [hardware/eda/systolic.md](hardware/eda/systolic.md)
+for `Xsa v0.3`, [experiments/deit-full-int8/SW_MODEL_OPT.md](experiments/deit-full-int8/SW_MODEL_OPT.md)
+for `--model-opt`, and [docs/development-log.md](docs/development-log.md) for
+the full chronological narrative.
 
 ## Reproduce or inspect saved evidence
 
 After installing prerequisites from [docs/reproduction.md](docs/reproduction.md):
 
 ```sh
-python3 scripts/project.py setup
-python3 scripts/project.py checkpoint
-```
-
-To inspect and verify committed measurements without running long simulations:
-
-```sh
+# 1. Verify committed Spike summary integrity (fast, no long simulation)
 python3 scripts/summarize_spike_results.py --check
 python3 experiments/b0-full-inference-2026-11-03/collect.py --saved
+
+# 2. Rebuild deterministic CV-Wally RTL workloads & simulate Xsa v0.3 in Verilator
+python3 hardware/eda/build_workloads.py hardware/build/workloads
+python3 hardware/eda/prepare.py hardware/build/q-ref --requant-2cycle --zbkb --idiv-bits 1 --systolic
+sh hardware/build/q-ref/run.sh verilator icache
+
+# 3. Build Spike Xsa v0.3 plugin & run full 12-block DeiT-Tiny (Xsa v0.3 + --model-opt)
+python3 hardware/accel/build_spike_xsa.py
+python3 experiments/deit-full-int8/repack_systolic.py
+python3 experiments/deit-full-int8/profile_spike.py --inline-linear --systolic --model-opt --build-dir build/xsa-opt
 ```
 
-This documentation update assembles saved Spike measurements; it does not
-claim a fresh full-model run. Build outputs, dependencies and model weights
-are ignored and recreated by the pinned scripts. No CV-Wally/RTL cycle results
-are included in the overview.
+See [docs/reproduction.md](docs/reproduction.md) for CV-Wally patch checkout
+(`cvw-qmac-integration.patch`), unit/directed verification commands, and `ws26`
+VCS / Design Compiler SAED32 synthesis commands.
 
 | Entry | Role |
 |---|---|
-| [Checkpoint checklist](docs/checkpoint.md) | Assignment deliverables and five-stage definitions |
-| [Full-model comparison](docs/incremental-inference-comparison.md) | B0/B1/X1/X2/TPU and correctness scope |
-| [Shared Linear kernel](experiments/tflm-linear/linear_kernel.h) | Blocking, aligned packed loads, scalar tails and fusion |
-| [qmac8/requant8](experiments/qmac8-requant-spike/) | ISA semantics, Spike handlers, wrappers and tests |
-| [TPU tile extension](experiments/tpu-spike/) | Functional tile command and separate engine traffic accounting |
-| [Software ablations](docs/tpu-software-evaluation.md) | Inline and per-channel parameter reuse |
-| [Inlining memory study](docs/inline-memory-evaluation.md) | Code/stack/I-cache tradeoffs |
+| [Development log](docs/development-log.md) | Chronological progression from B0 to `Xsa v0.3` + `--model-opt` |
+| [Implementation TODO](docs/implementation-todo.md) | Completed milestones (P1–P18) and final submission checklist |
+| [Final deliverables & rubric](docs/requirements.md) | Mapping to all 10 deliverables in [rv64imc_quantized_nn_term_project.md](rv64imc_quantized_nn_term_project.md) |
+| [CV-Wally RTL & EDA runbook](hardware/eda/README.md) | Pinned CV-Wally patch, Verilator/VCS/DC flow, and baseline SAED32 numbers |
+| [Systolic array (`Xsa v0.3`)](hardware/eda/systolic.md) | P11 + P18 RTL, 98/98 shape tests, SAED32 PPA, and full DeiT-Tiny integration |
+| [Memory & microkernel studies](hardware/eda/) | [cache](hardware/eda/cache-experiment.md) · [stream-prefetch](hardware/eda/stream-prefetch.md) · [load-cache](hardware/eda/load-cache.md) · [write-buffer](hardware/eda/write-buffer.md) · [zbkb](hardware/eda/zbkb-pack.md) · [microkernel](hardware/eda/microkernel.md) · [P1+P7](hardware/eda/p1-p7-timing.md) · [P12–P16](hardware/eda/p12-p14-refinements.md) |
+| [Non-linear & FC1 software opt](experiments/deit-full-int8/SW_MODEL_OPT.md) | Bit-exact LayerNorm, Softmax, Residual LUTs, and FC1+GELU microkernel |
+| [Results manifest index](results/README.md) | Index of all Spike, Verilator, VCS, and SAED32 JSON evidence |
 
 ## Contents
 
@@ -328,9 +376,16 @@ Do not use `git add -f` to include downloads or new build artifacts.
 - **Measurement:** debugger-delimited `minstret` differences and subtracted
   mnemonic histograms must agree. Startup and final comparisons are excluded;
   full-model stage hashes are included. Parameter loads/packing are included.
-- **Interpretation:** retired instructions are not cycles. Load/store counts
-  are instructions, not transferred bytes or cache misses. No hardware latency,
-  CPI, Fmax, physical area or cycle speedup is inferred from Spike.
+- **RTL verification:** 189,248 differential vectors for two-cycle `requant8`
+  plus directed forwarding/trap/squash tests (`test_requant_pipeline.py`),
+  42 random coherence tests with mutant checks across `stream_prefetch.sv`,
+  `load_cache.sv`, and `write_buffer.sv`, 24/24 R=2 and 8/8 FC1+GELU LUT
+  microkernel Verilator runs, and 98/98 edge-shape runs + 6 directed cases +
+  7 caught RTL mutants for `sa_unit.sv` (`Xsa v0.3`), cross-checked between
+  Verilator 5.050 and Synopsys VCS T-2022.06 (with SAED32 SRAM macro models).
+- **Interpretation:** Spike retired instructions are not RTL cycles, and
+  Design Compiler SAED32 clock periods and cell areas are pre-layout wire-load
+  estimates (not post-P&R signoff).
 
 See [EXPERIMENTS.md](EXPERIMENTS.md) for exact ROI and metric definitions.
 
@@ -338,42 +393,47 @@ See [EXPERIMENTS.md](EXPERIMENTS.md) for exact ROI and metric definitions.
 
 | Directory / document | Role |
 |---|---|
-| `baseline/smoke/` | Original assembly, linking and bare-metal learning checkpoint |
-| `experiments/c-dot-smoke/` | Reproducible C startup/linker checkpoint used by standalone tests |
-| `experiments/deit-tiny-inspect/` | Official checkpoint validation and model inspection |
-| `experiments/deit-linear-int8/` | Scalar C operator and independent integer reference |
-| `experiments/qmac8-spike/` | First qmac8 implementation and preserved baseline tests |
-| `experiments/qmac8-requant-spike/` | Current combined ISA implementation, wrappers and tests |
-| `experiments/qmac-design/` | Standalone one/two/eight-lane RTL exploration |
-| `experiments/tflm-linear/` | TFLM FC/GELU integration, shared kernel and optimization study |
-| `experiments/deit-full-int8/` | Full model export, custom graph operators and execution |
-| `scripts/` | Repository-level reproduction and evidence export |
-| `results/` | Compact reference/reproduced evidence and provenance |
-| [DESIGN.md](DESIGN.md) | Design rationale, numerical contract and alternatives |
-| [EXPERIMENTS.md](EXPERIMENTS.md) | Workload/configuration/measurement protocol |
-| [docs/results.md](docs/results.md) | Additional metric tables and baseline-specific reductions |
-| [docs/requirements.md](docs/requirements.md) | Assignment mapping and remaining deliverables |
+| `hardware/eda/` | CV-Wally RTL integration (`prepare.py`, `cvw-qmac-integration.patch`), deterministic workload builder (`build_workloads.py`), memory/pipeline RTL (`requant8_2cycle.sv`, `requant8_pipe.sv`, `stream_prefetch.sv`, `load_cache.sv`, `write_buffer.sv`), microkernel generator (`gen_microkernel.py`), directed/random verification benches, and SAED32 synthesis scripts |
+| `hardware/accel/` | Core-coupled 8×8 output-stationary systolic array + activation buffer + fused requantizer (`rtl/sa_unit.sv`) and matching Spike `Xsa v0.3` extension (`spike_xsa.cc`, `build_spike_xsa.py`) |
+| `experiments/tflm-linear/` | TFLM FC/GELU integration, shared CPU/packed/microkernel (`linear_kernel.h`), and systolic (`systolic_kernel.h`) kernels |
+| `experiments/deit-full-int8/` | Full 12-block DeiT-Tiny export, systolic weight repacker (`repack_systolic.py`), custom graph + `--model-opt` (`model.cc`), and Spike profiling (`profile_spike.py`) |
+| `experiments/qmac8-requant-spike/` | Combined `qmac8`/`requant8` ISA spec, Spike handlers, wrappers, and tests |
+| `experiments/tpu-spike/` | Earlier functional DMA tile-command Spike exploration |
+| `experiments/deit-tiny-inspect/`, `deit-linear-int8/` | Official checkpoint validation and independent integer reference |
+| `scripts/` | Repository-level setup, benchmark automation, and Spike evidence verification |
+| `results/` | Committed JSON measurements and SHA-256 provenance across Spike, Verilator, VCS, and SAED32 DC |
+| [DESIGN.md](DESIGN.md) · [EXPERIMENTS.md](EXPERIMENTS.md) | Design rationale, numerical contract, and measurement protocol |
+| [docs/development-log.md](docs/development-log.md) · [docs/implementation-todo.md](docs/implementation-todo.md) | Complete engineering progression (P1–P18) and submission checklist |
+| [docs/requirements.md](docs/requirements.md) · [docs/reproduction.md](docs/reproduction.md) | Final deliverable/rubric mapping and full Spike + RTL + EDA reproduction steps |
 | [AI_USAGE.md](AI_USAGE.md) | Assistance disclosure and attribution |
 
-Start reading [linear_kernel.h](experiments/tflm-linear/linear_kernel.h), then
-[fc_adapter.cc](experiments/tflm-linear/fc_adapter.cc) and
-[model.cc](experiments/deit-full-int8/model.cc). The actual instruction handlers
-are in [extension.cc](experiments/qmac8-requant-spike/extension.cc).
-Experiment directories preserve staged implementations; full inference reuses
-the shared kernel rather than the historical standalone kernels.
+Start reading [linear_kernel.h](experiments/tflm-linear/linear_kernel.h),
+[systolic_kernel.h](experiments/tflm-linear/systolic_kernel.h),
+[model.cc](experiments/deit-full-int8/model.cc), and
+[sa_unit.sv](hardware/accel/rtl/sa_unit.sv). The Spike ISA handlers are in
+[extension.cc](experiments/qmac8-requant-spike/extension.cc) and
+[spike_xsa.cc](hardware/accel/spike_xsa.cc).
 
-## 7. Limitations and next milestones
+## 7. Limitations and remaining deliverables
 
-1. Extend the measured software-optimized scalar B1 study with a structured
-   second-operator comparison. Template blocking B=1 is not scalar B1.
-2. Add finer full-model operator attribution. The optimized scalar full-model baseline is now measured.
-3. Calibrate/evaluate on representative images; current synthetic scales and
-   differing float/quantized top-1 cannot support accuracy claims.
-4. For any later CV-Wally work, integrate and verify the instructions before
-   measuring hardware performance or area. This is outside the ISA checkpoint.
-5. Complete any later course report according to the instructor’s requirements.
+1. **Dataset accuracy:** All full-model checks verify bit-exact agreement with
+   the integer reference on a deterministic synthetic input (14 stage hashes and
+   1,000 logits; quantized top-1 `38` vs float top-1 `79`). ImageNet calibration
+   and accuracy evaluation remain outside the current scope.
+2. **Pre-layout PPA & tile-level RTL scope:** SAED32 area (`0.632–1.068 mm²`)
+   and clock estimates (`12.00–14.87 ns`) are pre-layout wire-load synthesis
+   results without P&R or power analysis. RTL cycle counts are measured on
+   representative FC tiles (`2×192×8` and `16×192×64` plus edge shapes); full
+   12-block DeiT-Tiny is measured in Spike (`154.5M` retired on `Xsa v0.3 + --model-opt`).
+3. **Slow-memory systolic bottleneck (optional P17):** At `+3` AHB wait states,
+   `XS8-q` re-streams weights across 8-row blocks; a weight buffer + `sa.run`
+   sequencer is documented as future work in [hardware/eda/systolic.md](hardware/eda/systolic.md).
+4. **Final report & presentation:** Code, RTL, verification, SAED32 synthesis,
+   and reproducibility manifests (deliverables 1–8) are complete; the 6–8 page
+   conference-style paper and final presentation (deliverables 9–10) remain to
+   be assembled from these saved manifests.
 
 The [assignment](rv64imc_quantized_nn_term_project.md),
 [requirement checklist](docs/requirements.md),
-[commit organization and push instructions](docs/submission.md), and
+[submission organization](docs/submission.md), and
 [relocation verification](docs/relocation-verification.md) record the scope.

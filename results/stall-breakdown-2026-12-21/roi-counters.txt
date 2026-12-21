@@ -1,0 +1,90 @@
+# core=q-ref (hardware/build/sa-2026-12-09/q-ref-large/obj/simv, Verilator 5.050)
+== XS8-q +0
+PASS ROI cycles=18814 retired=9582
+ROI_BUS wait=0 i_beats=160 d_beats=3933 d_write_beats=168
+ROI_CACHE i_access=10152 i_miss=21 d_access=0 d_miss=0 i_stall=256 d_stall=7866
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=7 store_load=1 mdu=0 csr=0 bp_wrong=514 retired=9584
+== XS8-q +3
+PASS ROI cycles=31087 retired=9582
+ROI_BUS wait=3 i_beats=160 d_beats=3933 d_write_beats=168
+ROI_CACHE i_access=10152 i_miss=21 d_access=0 d_miss=0 i_stall=757 d_stall=19665
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=7 store_load=1 mdu=0 csr=0 bp_wrong=514 retired=9584
+== XP4-mk +0
+PASS ROI cycles=74991 retired=44718
+ROI_BUS wait=0 i_beats=224 d_beats=14213 d_write_beats=741
+ROI_CACHE i_access=45283 i_miss=28 d_access=0 d_miss=0 i_stall=313 d_stall=28426
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=161 store_load=292 mdu=0 csr=0 bp_wrong=556 retired=44720
+== XP4-mk +3
+PASS ROI cycles=118302 retired=44718
+ROI_BUS wait=3 i_beats=224 d_beats=14213 d_write_beats=741
+ROI_CACHE i_access=45283 i_miss=28 d_access=0 d_miss=0 i_stall=1000 d_stall=71065
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=161 store_load=292 mdu=0 csr=0 bp_wrong=556 retired=44720
+== XP4-tuned +0
+PASS ROI cycles=92138 retired=49960
+ROI_BUS wait=0 i_beats=144 d_beats=16034 d_write_beats=1627
+ROI_CACHE i_access=50999 i_miss=19 d_access=0 d_miss=0 i_stall=254 d_stall=32068
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=7044 store_load=516 mdu=0 csr=0 bp_wrong=963 retired=49962
+== XP4-tuned +3
+PASS ROI cycles=140672 retired=49960
+ROI_BUS wait=3 i_beats=144 d_beats=16034 d_write_beats=1627
+ROI_CACHE i_access=50999 i_miss=19 d_access=0 d_miss=0 i_stall=707 d_stall=80170
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=7044 store_load=516 mdu=0 csr=0 bp_wrong=963 retired=49962
+== X2 +0
+PASS ROI cycles=227002 retired=114209
+ROI_BUS wait=0 i_beats=96 d_beats=35573 d_write_beats=1111
+ROI_CACHE i_access=121913 i_miss=12 d_access=0 d_miss=0 i_stall=380 d_stall=71146
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=24592 store_load=769 mdu=0 csr=0 bp_wrong=7443 retired=114211
+== X2 +3
+PASS ROI cycles=334009 retired=114209
+ROI_BUS wait=3 i_beats=96 d_beats=35573 d_write_beats=1111
+ROI_CACHE i_access=121913 i_miss=12 d_access=0 d_miss=0 i_stall=677 d_stall=177865
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=24592 store_load=769 mdu=0 csr=0 bp_wrong=7443 retired=114211
+== B1 +0
+PASS ROI cycles=1867122 retired=1204147
+ROI_BUS wait=0 i_beats=120 d_beats=251731 d_write_beats=1909
+ROI_CACHE i_access=1308140 i_miss=15 d_access=0 d_miss=0 i_stall=50108 d_stall=503462
+ROI_EXEC requant_busy=0 requant_stall=0
+ROI_HAZARD load_use=544 store_load=816 mdu=0 csr=0 bp_wrong=54289 retired=1204149
+== B1 +3
+%Error: kernel_tb.sv:235: Verilog $stop
+# core=q-full (hardware/build/sa-2026-12-09/q-full-large/obj/simv, Verilator 5.050)
+== XS8-q +0
+PASS ROI cycles=12417 retired=9582
+ROI_BUS wait=0 i_beats=160 d_beats=4218 d_write_beats=168
+ROI_CACHE i_access=10152 i_miss=21 d_access=0 d_miss=0 i_stall=255 d_stall=1462
+ROI_HAZARD load_use=7 store_load=1 mdu=0 csr=0 bp_wrong=514 retired=9584
+ROI_PREFETCH issue=3531 fill=3530 drop=0 hit=3227 miss_alloc=519 evict_unused=401 wait=424
+ROI_WRITEBUFFER enq=168 merge=0 write=168 fwd=1 hazard_cycles=0 full_cycles=0
+ROI_LOADCACHE hit=18 fill=3273 alloc=492 drop=473
+== XS8-q +3
+PASS ROI cycles=26011 retired=9582
+ROI_BUS wait=3 i_beats=160 d_beats=4120 d_write_beats=168
+ROI_CACHE i_access=10152 i_miss=21 d_access=0 d_miss=0 i_stall=875 d_stall=14488
+ROI_HAZARD load_use=7 store_load=1 mdu=0 csr=0 bp_wrong=514 retired=9584
+ROI_PREFETCH issue=1236 fill=1236 drop=0 hit=1016 miss_alloc=2716 evict_unused=401 wait=854
+ROI_WRITEBUFFER enq=168 merge=0 write=168 fwd=1 hazard_cycles=0 full_cycles=25
+ROI_LOADCACHE hit=32 fill=3659 alloc=494 drop=73
+== XP4-mk +0
+PASS ROI cycles=48775 retired=44718
+ROI_BUS wait=0 i_beats=224 d_beats=9670 d_write_beats=742
+ROI_CACHE i_access=45283 i_miss=28 d_access=0 d_miss=0 i_stall=319 d_stall=2200
+ROI_HAZARD load_use=161 store_load=292 mdu=0 csr=0 bp_wrong=556 retired=44720
+ROI_PREFETCH issue=7888 fill=7888 drop=0 hit=7363 miss_alloc=1040 evict_unused=279 wait=234
+ROI_WRITEBUFFER enq=741 merge=0 write=742 fwd=0 hazard_cycles=0 full_cycles=0
+ROI_LOADCACHE hit=5069 fill=8338 alloc=1134 drop=65
+== XP4-mk +3
+PASS ROI cycles=57117 retired=44718
+ROI_BUS wait=3 i_beats=224 d_beats=9565 d_write_beats=743
+ROI_CACHE i_access=45283 i_miss=28 d_access=0 d_miss=0 i_stall=1315 d_stall=9590
+ROI_HAZARD load_use=161 store_load=292 mdu=0 csr=0 bp_wrong=556 retired=44720
+ROI_PREFETCH issue=7354 fill=7353 drop=0 hit=6930 miss_alloc=1468 evict_unused=253 wait=1774
+ROI_WRITEBUFFER enq=741 merge=0 write=743 fwd=5 hazard_cycles=0 full_cycles=161
+ROI_LOADCACHE hit=5069 fill=8309 alloc=1130 drop=89

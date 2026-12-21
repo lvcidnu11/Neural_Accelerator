@@ -37,14 +37,16 @@ at both wait settings, and at +3 waits it is also faster than the larger
 
 Large tile `16 × 192 × 64`; time at the synthesized period.
 
-| Step | Core + kernel | Cycles +0 / +3 | Area mm² | Period ns | Time +0 / +3 (µs) | Step gain (+0) | vs B1: time / per mm² |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Baseline | `B1` scalar, I-cache | 1,867,122 / — | 0.6323 | 13.865 | 25,888 / — | — | 1.00× / 1.00× |
-| ISA | `X2` `qmac8` + `requant8` (2-cycle) | 227,002 / 334,009 | 0.6485 | 13.663 | 3,101 / 4,564 | 8.35× | 8.35× / 8.14× |
-| Packing | `XP4-tuned` 4-row packed weights | 91,946 / 140,480 | 0.6485 | 13.663 | 1,256 / 1,919 | 2.47× | 20.61× / 20.09× |
-| Memory + pipeline | `XP4-mk` on `P14-full` | 48,775 / 57,117 | 0.8453 | 12.091 | 590 / 691 | 2.13× | 43.90× / 32.84× |
-| **Systolic** | **`XS8-q` on `q-ref`** | **18,814 / 31,087** | **0.8662** | **12.002** | **226 / 373** | **2.61×** | **114.65× / 83.69×** |
-| Systolic + memory | `XS8-q` on `q-full` | 12,417 / 26,011 | 1.0682 | 14.871 | 185 / 387 | 1.22× | 140.20× / 82.99× |
+| Step | Core + kernel | Cycles +0 / +3 | CPI +0 / +3 | Area mm² | Period ns | Time +0 / +3 (µs) | Step gain (+0) | vs B1: time / per mm² |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | `B1` scalar, I-cache | 1,867,122 / — | 1.55 / — | 0.6323 | 13.865 | 25,888 / — | — | 1.00× / 1.00× |
+| ISA | `X2` `qmac8` + `requant8` (2-cycle) | 227,002 / 334,009 | 1.99 / 2.92 | 0.6485 | 13.663 | 3,101 / 4,564 | 8.35× | 8.35× / 8.14× |
+| Packing | `XP4-tuned` 4-row packed weights | 91,946 / 140,480 | 1.84 / 2.81 | 0.6485 | 13.663 | 1,256 / 1,919 | 2.47× | 20.61× / 20.09× |
+| Memory + pipeline | `XP4-mk` on `P14-full` | 48,775 / 57,117 | 1.09 / 1.28 | 0.8453 | 12.091 | 590 / 691 | 2.13× | 43.90× / 32.84× |
+| **Systolic** | **`XS8-q` on `q-ref`** | **18,814 / 31,087** | **1.96 / 3.24** | **0.8662** | **12.002** | **226 / 373** | **2.61×** | **114.65× / 83.69×** |
+| Systolic + memory | `XS8-q` on `q-full` | 12,417 / 26,011 | 1.30 / 2.71 | 1.0682 | 14.871 | 185 / 387 | 1.22× | 140.20× / 82.99× |
+
+CPI = cycles / retired instructions (retired: 1,204,147, 114,209, 49,960, 44,718 and 9,582). Stall breakdown and array utilization per row: [stall-breakdown.md](../hardware/eda/stall-breakdown.md); block-level area and critical paths: [area-breakdown.md](../hardware/eda/area-breakdown.md).
 
 `P14-full` = stream prefetch buffer + 2 KiB load cache + 4-entry write buffer
 + Zbkb + `IDIV_BITSPERCYCLE = 1` + registered prefetch issue + pipelined

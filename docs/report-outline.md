@@ -110,18 +110,22 @@ ISA-level metrics.
 
 | Stage | Retired instructions | MAC per instruction | Loads per MAC | Stores per MAC | Custom share | `.text` bytes |
 |---|---:|---:|---:|---:|---:|---:|
-| B0 | 9.116 G | 0.14 | | | | 76,132 |
-| B1 | | | 1.296 | 0.021 | | 77,424 |
-| X1 | | | | | | 77,528 |
-| X2 | | | 0.199 | 0.020 | | |
-| `XP4-mk` + `--model-opt` | 357.5 M | | 0.079 | 0.004 | 45.7% | 84,916 |
-| `Xsa` + `--model-opt` | 154.3 M | | 0.036 | 0.004 | 14.4% | 82,676 |
+| B0 | 9.116 G | 0.14 | 2.050 | 0.021 | 0% | 76,132 |
+| B1 | 6.096 G | 0.21 | 1.296 | 0.021 | 0% | 77,424 |
+| X1 | 890.2 M | 1.41 | 0.200 | 0.020 | 17.6% | 77,528 |
+| X2 | 830.3 M | 1.51 | 0.199 | 0.020 | 19.6% | 76,824 |
+| `XP4-mk` + `--model-opt` | 357.5 M | 3.51 | 0.079 | 0.004 | 45.7% | 84,916 |
+| `Xsa` + `--model-opt` | 154.3 M | 8.13 | 0.035 | 0.004 | 14.4% | 82,676 |
 
-The missing cells come from
-[spike-summary.json](../results/spike-summary.json) and its per-stage
-sources. Load and store counts per MAC for the final two rows were computed
-from their profile mixes; `.text` sizes are from `size.txt` in each build
-directory.
+MAC per instruction uses the 1,253,683,200 useful model MACs. "Custom share"
+is custom instructions over retired instructions (`qmac8` + `requant8`, or
+all `sa.*` + `qmac8` for Xsa). Sources: B1 and X2 mixes from
+`results/full-inference-2026-11-03/{scalar,cpu-design}.json`; B0 and X1
+mixes from per-PC histograms re-collected on 2026-12-21 with the original
+harnesses, which reproduced their retired counts exactly
+([results/isa-mix-2026-12-21/summary.json](../results/isa-mix-2026-12-21/summary.json));
+the last two rows from `experiments/deit-full-int8/build/profile-*.json`.
+`.text` sizes from each build's `size.txt`.
 
 **Figure 2:** instruction-mix stacked bars for B0, X2, `XP4-mk`, and `Xsa`.
 
@@ -184,6 +188,11 @@ for `X2`, `XP4-tuned`, `XP4-mk` and `XS8-q` at +0 and +3.
 
 **Figure 4:** `Xsa v0.3` block diagram, showing the array, abuf/transposer,
 requant engine, the pipeline hookup at E/M, and the interlocks.
+
+**Figure 6:** area breakdown of `q-ref` (I-cache 59%, Xsa 25%, rest of
+core 16%), with the critical path of each design point. State whether
+per-mm² figures use total area (83.7×) or logic without the I-cache
+(38.9×). Source: [area-breakdown.md](../hardware/eda/area-breakdown.md).
 
 Sources: [systolic.md](../hardware/eda/systolic.md),
 [cache-experiment.md](../hardware/eda/cache-experiment.md),
@@ -287,7 +296,7 @@ If the paper runs long:
 
 - [ ] Draw Figures 1–5. Data sources are listed with each table and figure
       above.
-- [ ] Fill the rest of Table 1 from `spike-summary.json` and the per-stage
+- [x] Fill the rest of Table 1 from `spike-summary.json` and the per-stage
       Phase 1 result files.
 - [ ] One paragraph of `Xsa v0.3` ISA encodings (from `systolic.md`), placed
       in §5.5 or an appendix.

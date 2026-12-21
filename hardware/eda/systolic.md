@@ -206,7 +206,7 @@ Matched against the P14 runs (same Zbkb, `--idiv-bits 1` and
   slowed instead.
 - **The 2.0 ns target shows where DC stops, not a hard limit.** In every
   run, unrelated paths end at exactly the worst slack:
-  - P14 full: the store buffer and the multiplier, both at −10.09 ns.
+  - P14 full: the stream prefetch buffer and the multiplier, both at −10.09 ns.
   - The no-bias run: the I-cache LRU and the multiplier, both at
     −11.50 ns.
 
@@ -288,7 +288,7 @@ tile t+1) none of these stalls fire on the large tile.
 |---|---:|---:|---:|---|
 | Reference + Zbkb (P14) | 650,381 | — | 12.120 | multiplier |
 | Reference + systolic v0.3 | 866,212 (+33.2%) | 214,533 | **12.002** | multiplier |
-| Full configuration (P14) | 845,334 | — | 12.091 | store buffer / multiplier |
+| Full configuration (P14) | 845,334 | — | 12.091 | stream prefetch buffer / multiplier |
 | Full configuration + systolic v0.3 | 1,068,227 (+26.4%) | 221,748 | 14.871 | stream prefetch buffer |
 
 - **Area:** the engine, output buffer and parameter registers add about

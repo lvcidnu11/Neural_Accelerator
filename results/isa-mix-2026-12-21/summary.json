@@ -1,0 +1,67 @@
+{
+ "date": "2026-12-21",
+ "scope": "Full 12-block DeiT-Tiny, functional Spike, retired instructions between inference_begin and inference_end, classified from per-PC histograms (classify() in experiments/tpu-evaluation-2026-11-02/evaluate.py).",
+ "method": "Original stage harnesses (experiments/b0-full-inference-2026-11-03/run.py, experiments/x1-qmac-inference-2026-11-03/run.py) re-run with evaluate(..., full=True); the November runs skipped the histogram. Retired counts, .text sizes and all correctness checks reproduce exactly.",
+ "mathematical_macs": 1253683200,
+ "stages": {
+  "B0": {
+   "retired": 9115503491,
+   "elf_sha256": "cbb19be6566eaeb8492b53f7417a7b7c0a3a29c6a4b33f62a1f5464c16216d62",
+   "text_bytes": 76132,
+   "mix": {
+    "integer_other": 3930961166,
+    "store": 26884357,
+    "load": 2570275612,
+    "jump": 10673495,
+    "conditional_branch": 1308158975,
+    "multiply": 1265261562,
+    "divide_remainder": 3288324
+   },
+   "macs_per_instruction": 0.1375,
+   "loads_per_mac": 2.0502,
+   "stores_per_mac": 0.0214,
+   "custom_share": 0.0,
+   "core_read_bytes": 2693110717,
+   "core_write_bytes": 28678496,
+   "correctness": {
+    "nodes_checked": 14,
+    "blocks_checked": 12,
+    "outputs_checked": 1000,
+    "arena_used": 190416,
+    "top1": 38,
+    "failure_stage": 0,
+    "failed_node": 0
+   }
+  },
+  "X1": {
+   "retired": 890189414,
+   "elf_sha256": "8b6b15913eb78a4bfa903704b71f486e89f3c8d943bdd885064c63929e7c4e6c",
+   "text_bytes": 77528,
+   "mix": {
+    "load": 250409866,
+    "store": 25065905,
+    "integer_other": 355181607,
+    "jump": 8037669,
+    "conditional_branch": 80711585,
+    "multiply": 10670586,
+    "divide_remainder": 3288324,
+    "qmac8": 156823872
+   },
+   "macs_per_instruction": 1.4083,
+   "loads_per_mac": 0.1997,
+   "stores_per_mac": 0.02,
+   "custom_share": 0.1762,
+   "core_read_bytes": 1711252437,
+   "core_write_bytes": 26839744,
+   "correctness": {
+    "nodes_checked": 14,
+    "blocks_checked": 12,
+    "outputs_checked": 1000,
+    "arena_used": 190416,
+    "top1": 38,
+    "failure_stage": 0,
+    "failed_node": 0
+   }
+  }
+ }
+}

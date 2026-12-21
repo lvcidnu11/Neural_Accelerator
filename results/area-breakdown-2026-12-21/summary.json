@@ -1,0 +1,134 @@
+{
+ "B1": {
+  "total_um2": 632321.09,
+  "blocks_um2": {
+   "I-cache (16 KiB, SRAM macros + control)": 512109.45,
+   "Xsa: 8x8 PE array": 0.0,
+   "Xsa: activation buffer (2 SRAM macros)": 0.0,
+   "Xsa: transposer, requant engine, control": 0.0,
+   "qmac8 unit": 0.0,
+   "requant8 unit": 0.0,
+   "Load cache (2 KiB)": 0.0,
+   "Stream prefetch buffer": 0.0,
+   "Write buffer (4 entries)": 0.0,
+   "Multiplier": 34849.5,
+   "Divider": 14766.02,
+   "Register file": 27282.87,
+   "Rest of core (pipeline, ALU, CSRs, bus)": 43313.25
+  },
+  "startpoint": "core/mdu.mdu/div.div/dabsreg/q_reg[55]",
+  "endpoint": "core/mdu.mdu/div.div/wreg/q_reg[13]",
+  "period_ns": 13.8653,
+  "clock_target_ns": 2.0
+ },
+ "X2": {
+  "total_um2": 648531.15,
+  "blocks_um2": {
+   "I-cache (16 KiB, SRAM macros + control)": 511297.71,
+   "Xsa: 8x8 PE array": 0.0,
+   "Xsa: activation buffer (2 SRAM macros)": 0.0,
+   "Xsa: transposer, requant engine, control": 0.0,
+   "qmac8 unit": 4438.88,
+   "requant8 unit": 10754.1,
+   "Load cache (2 KiB)": 0.0,
+   "Stream prefetch buffer": 0.0,
+   "Write buffer (4 entries)": 0.0,
+   "Multiplier": 34002.69,
+   "Divider": 14914.95,
+   "Register file": 29246.64,
+   "Rest of core (pipeline, ALU, CSRs, bus)": 43876.18
+  },
+  "startpoint": "core/mdu.mdu/div.div/dabsreg/q_reg[59]",
+  "endpoint": "core/mdu.mdu/div.div/wreg/q_reg[42]",
+  "period_ns": 13.6628,
+  "clock_target_ns": 2.0
+ },
+ "P14-ref": {
+  "total_um2": 650381.32,
+  "blocks_um2": {
+   "I-cache (16 KiB, SRAM macros + control)": 512201.96,
+   "Xsa: 8x8 PE array": 0.0,
+   "Xsa: activation buffer (2 SRAM macros)": 0.0,
+   "Xsa: transposer, requant engine, control": 0.0,
+   "qmac8 unit": 4764.69,
+   "requant8 unit": 10472.77,
+   "Load cache (2 KiB)": 0.0,
+   "Stream prefetch buffer": 0.0,
+   "Write buffer (4 entries)": 0.0,
+   "Multiplier": 37209.98,
+   "Divider": 8890.97,
+   "Register file": 29279.93,
+   "Rest of core (pipeline, ALU, CSRs, bus)": 47561.02
+  },
+  "startpoint": "core/ieu/c/RdMReg/q_reg[4]",
+  "endpoint": "core/mdu.mdu/mul/PP1Reg/q_reg[112]",
+  "period_ns": 12.1202,
+  "clock_target_ns": 2.0
+ },
+ "P14-full": {
+  "total_um2": 845333.8,
+  "blocks_um2": {
+   "I-cache (16 KiB, SRAM macros + control)": 512170.44,
+   "Xsa: 8x8 PE array": 0.0,
+   "Xsa: activation buffer (2 SRAM macros)": 0.0,
+   "Xsa: transposer, requant engine, control": 0.0,
+   "qmac8 unit": 4717.93,
+   "requant8 unit": 10755.88,
+   "Load cache (2 KiB)": 99984.2,
+   "Stream prefetch buffer": 74191.5,
+   "Write buffer (4 entries)": 12959.57,
+   "Multiplier": 38658.1,
+   "Divider": 9349.96,
+   "Register file": 29291.62,
+   "Rest of core (pipeline, ALU, CSRs, bus)": 53254.61
+  },
+  "startpoint": "core/lsu/bus.passthrough.sb/age_reg[5][3]",
+  "endpoint": "core/lsu/bus.passthrough.sb/data_reg[0][6][16]",
+  "period_ns": 12.0906,
+  "clock_target_ns": 2.0
+ },
+ "q-ref": {
+  "total_um2": 866211.7,
+  "blocks_um2": {
+   "I-cache (16 KiB, SRAM macros + control)": 512135.88,
+   "Xsa: 8x8 PE array": 103213.98,
+   "Xsa: activation buffer (2 SRAM macros)": 54707.15,
+   "Xsa: transposer, requant engine, control": 56612.36,
+   "qmac8 unit": 4725.05,
+   "requant8 unit": 10370.09,
+   "Load cache (2 KiB)": 0.0,
+   "Stream prefetch buffer": 0.0,
+   "Write buffer (4 entries)": 0.0,
+   "Multiplier": 38256.3,
+   "Divider": 8817.27,
+   "Register file": 29285.01,
+   "Rest of core (pipeline, ALU, CSRs, bus)": 48088.62
+  },
+  "startpoint": "core/ieu/c/RdMReg/q_reg[4]",
+  "endpoint": "core/mdu.mdu/mul/PP1Reg/q_reg[112]",
+  "period_ns": 12.0023,
+  "clock_target_ns": 2.0
+ },
+ "q-full": {
+  "total_um2": 1068227.35,
+  "blocks_um2": {
+   "I-cache (16 KiB, SRAM macros + control)": 512133.59,
+   "Xsa: 8x8 PE array": 102043.9,
+   "Xsa: activation buffer (2 SRAM macros)": 54707.15,
+   "Xsa: transposer, requant engine, control": 64997.33,
+   "qmac8 unit": 4922.52,
+   "requant8 unit": 10596.03,
+   "Load cache (2 KiB)": 100103.39,
+   "Stream prefetch buffer": 74338.39,
+   "Write buffer (4 entries)": 12891.2,
+   "Multiplier": 38817.19,
+   "Divider": 9254.4,
+   "Register file": 29249.69,
+   "Rest of core (pipeline, ALU, CSRs, bus)": 54172.57
+  },
+  "startpoint": "core/lsu/bus.passthrough.sb/age_reg[5][2]",
+  "endpoint": "core/lsu/bus.passthrough.sb/data_reg[3][7][63]",
+  "period_ns": 14.8708,
+  "clock_target_ns": 2.0
+ }
+}
